@@ -40,6 +40,13 @@ namespace BabySharkBot.Managers
         private int _greedyChainWorkerCount = -1;
         private bool _initialAssignmentLatched;
         private bool _workerCountTransitionApplied;
+        // Desired-count drone production (owner spec 2026-12-09 09:07):
+        // TRAIN_DRONE commands issued by the manager toward
+        // MacroData.DesiredUnitCounts[ZERG_DRONE] whose eggs have not yet
+        // registered in the raw observation (one-frame command latency —
+        // counted so the gate cannot double-issue, measured
+        // brs_pool388_desired14 f933-935).
+        private int _desiredDroneMorphsIssued;
         private int _lastObservedWorkerCount = -1;
         private bool _ccawStartupSummaryLogged;
         private readonly HashSet<ulong> _jitMhStartupLogs = new HashSet<ulong>();
@@ -71,6 +78,7 @@ namespace BabySharkBot.Managers
             _greedyChainWorkerCount = -1;
             _initialAssignmentLatched = false;
             _workerCountTransitionApplied = false;
+            _desiredDroneMorphsIssued = 0;
             _lastObservedWorkerCount = -1;
             _ccawStartupSummaryLogged = false;
             _frameZeroInstructionListsWritten = false;
@@ -94,6 +102,7 @@ namespace BabySharkBot.Managers
             _greedyChainWorkerCount = -1;
             _initialAssignmentLatched = false;
             _workerCountTransitionApplied = false;
+            _desiredDroneMorphsIssued = 0;
             _lastObservedWorkerCount = -1;
             _ccawStartupSummaryLogged = false;
             _frameZeroInstructionListsWritten = false;
@@ -165,6 +174,58 @@ namespace BabySharkBot.Managers
             var actions = _activeBuild.OnFrame(observation) ?? Array.Empty<SC2APIProtocol.Action>();
 
             Console.WriteLine($"[BUILD MANAGER BUILD RETURNED] frame={frame} build={_activeBuild.BuildName} actions={actions.Count()}");
+
+            // Desired-count drone production (owner spec 2026-12-09 09:07
+            // "once the overlord begins to morph desire drones should be set
+            // at 14 in the build manager"): the stay build sets
+            // MacroData.DesiredUnitCounts[ZERG_DRONE] = 14 the frame the
+            // overlord morphs; this manager morphs larvae toward that count
+            // as the bank allows. Counts come from the RAW observation —
+            // Sharky's ActiveUnitData is not populated in this bot (the
+            // pipeline feeding it is replaced), so UnitCountService reads 0
+            // forever (measured brs_pool388_desired14: "0/14" with 12
+            // workers mining). Drone eggs count via their TRAIN_DRONE order
+            // ability; the overlord egg does not. Three gates, each a
+            // measured failure in brs_pool388_desired14: (1) the overlord
+            // EGG observed — production begins the frame after the
+            // overlord morph really takes, never the same frame as the
+            // overlord command (the f654 double-address collision); (2)
+            // done + eggs + issued-pending < desired — the egg registers
+            // one frame after the command, so a bare count double-issues
+            // (the f933-935 triple-morph); (3) bank >= 50.
+            if (Settings.BlackrockSwTealPool388Stay
+                && _defaultBot.MacroData.DesiredUnitCounts.TryGetValue(UnitTypes.ZERG_DRONE, out var desiredDrones)
+                && desiredDrones > 0
+                && (observation.Observation.PlayerCommon?.Minerals ?? 0) >= 50)
+            {
+                var selfUnits = observation.Observation.RawData.Units;
+                var dronesDone = selfUnits.Count(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_DRONE);
+                var droneEggs = selfUnits.Count(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_EGG && u.Orders.Any(o => o.AbilityId == (uint)Abilities.TRAIN_DRONE));
+                var overlordEggObserved = selfUnits.Any(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_EGG && u.Orders.Any(o => o.AbilityId == (uint)Abilities.TRAIN_OVERLORD));
+                if (overlordEggObserved && dronesDone + droneEggs + _desiredDroneMorphsIssued < desiredDrones)
+                {
+                    var droneLarva = selfUnits
+                        .Where(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_LARVA)
+                        .OrderByDescending(u => u.Tag)
+                        .FirstOrDefault();
+                    if (droneLarva != null)
+                    {
+                        _desiredDroneMorphsIssued++;
+                        Console.WriteLine($"[BUILD MANAGER] frame={frame} bank={observation.Observation.PlayerCommon.Minerals} drones done={dronesDone} droneEggs={droneEggs} issuedPending={_desiredDroneMorphsIssued} target={desiredDrones} -> TRAIN_DRONE addressed-to larva tag={droneLarva.Tag} (the GAME selects)");
+                        actions = actions.Append(new SC2APIProtocol.Action
+                        {
+                            ActionRaw = new ActionRaw
+                            {
+                                UnitCommand = new ActionRawUnitCommand
+                                {
+                                    AbilityId = (int)Abilities.TRAIN_DRONE,
+                                    UnitTags = { droneLarva.Tag },
+                                },
+                            },
+                        });
+                    }
+                }
+            }
 
             if (_activeBuild.ShouldTransition(frame))
             {
@@ -1027,12 +1088,29 @@ namespace BabySharkBot.Managers
             // 22:11): TEAL TB on Start 0, YELLOW YB on Start 1 — placing it next
             // to the side that builds the Roach Warren.
             var b4MineralLabel = startIndex == 0 ? "TB" : "YB";
-            var tempSpecs = new[]
+            var tempSpecs = new List<(string Role, string MineralLabel)>
             {
                 (Role: "B3", MineralLabel: "BB"),
                 (Role: "S3", MineralLabel: "SB"),
                 (Role: "B4", MineralLabel: b4MineralLabel),
             };
+            // --brst4gas (owner spec 2026-12-09 13:49): the drone-first
+            // hatchling is the 4th new drone (W12's and W5's role strings
+            // consume the B3/S3 spec slots in the onboardedCount above, 13-T4
+            // takes B4) — without a 4th spec it is never onboarded, and the
+            // mining manager's book executor walks ASSIGNED workers only, so
+            // the Blackrock build's seeded T4-GAS book could never execute
+            // (measured brs_pool388_t4gas: book seeded f785, zero rows ran,
+            // [TEMP DRONE SKIP] beyond the three temp specs). The 4th spec
+            // onboards it on TB with the usual temp loop; the Blackrock stay
+            // block then overwrites the temp runtime book with the gas book
+            // (mine TB once, return, VB extractor). Role T4G is not an
+            // onboarded temp role (IsOnboardedTempRole), so the count never
+            // shifts.
+            if (Settings.BlackrockSwTealT4Gas)
+            {
+                tempSpecs.Add((Role: "T4G", MineralLabel: "TB"));
+            }
             var onboardedCount = assigned.Count(worker =>
                 worker != null && IsOnboardedTempRole(worker.Role));
 
@@ -1047,7 +1125,7 @@ namespace BabySharkBot.Managers
 
             foreach (var drone in newDrones)
             {
-                if (onboardedCount >= tempSpecs.Length)
+                if (onboardedCount >= tempSpecs.Count)
                 {
                     if (_extraDroneReported.Add(drone.UnitTag))
                     {

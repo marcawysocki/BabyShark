@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Globalization;
 using AI = BabySharkBot;
 
 namespace BabySharkBot
@@ -51,7 +52,17 @@ namespace BabySharkBot
             //var randomMap = "W8_InterloperAIE.SC2Map";
             //var randomMap = "TorchesAIE_v4.SC2Map";
             //var randomMap = "LastFantasyAIE.SC2Map";
-            var randomMap = "MagannathaAIE_v2.SC2Map";
+            //var randomMap = "MagannathaAIE_v2.SC2Map";
+
+            //2027 Season 1 ladder map rotation
+            var randomMap = "BlackrockAIE.SC2Map";
+            //var randomMap = "LockdownAIE.SC2Map";
+            //var randomMap = "OldRepublicAIE.SC2Map";
+            //var randomMap = "RainfallAIE.SC2Map";
+            //var randomMap = "RubyRockAIE.SC2Map";
+            //var randomMap = "TourmalineAIE.SC2Map";
+            //var randomMap = "WinterMadnessAIE.SC2Map";
+
 
             // --dump-dat (owner request 2026-10-23): deserialize the persisted
             // map data and write it as JSON so tooling can inspect/adjust the
@@ -122,6 +133,1080 @@ namespace BabySharkBot
             if (Settings.Flip68BuildMode)
             {
                 Console.WriteLine("FLIP68BUILD ENABLED — build owns worker instruction books; mining manager executes books only");
+            }
+            // --flip68nw (owner spec 2026-11-18 09:45): selects the NW-spawn
+            // copy; implies --flip68build.
+            if (args.Any(a => string.Equals(a, "--flip68nw", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.Flip68NwBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("FLIP68NW ENABLED - MagannathaNwFlip68Build selected (implies flip68build)");
+            }
+            // --patternasplit (owner spec 2026-11-25 05:30): split-formation
+            // Pattern A (SE) — the inside six walk straight to their nearest
+            // mineral and speed-mine on the 6-S2 model; W3 is SA's second
+            // miner after its W2 part; the yellow wing rotates (W10 bumps
+            // W11 to YA then is BA's second miner, W11 is the YA first
+            // miner). Implies --flip68build.
+            if (args.Any(a => string.Equals(a, "--patternasplit", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternASplitBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNSPLIT ENABLED - MagannathaSePatternASplitBuild selected (implies flip68build)");
+            }
+            // --patterna / --patternanw / --patternjit / --patternjitnw (owner
+            // spec 2026-11-19 04:27): the Pattern A / Pattern JIT copies of the
+            // flip68 book. All four imply --flip68build (book-execution mode);
+            // the NW variants select the NW subclasses.
+            if (args.Any(a => string.Equals(a, "--patterna", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternABuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNA ENABLED - MagannathaSePatternABuild selected (implies flip68build)");
+            }
+            if (args.Any(a => string.Equals(a, "--patternanw", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternANwBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNANW ENABLED - MagannathaNwPatternABuild selected (implies flip68build)");
+            }
+            // --patternaburst (owner spec 2026-11-23 06:55): the Pattern A
+            // burst-swap copy — role 3 swaps to the team B mineral after the
+            // first cargo return, 12-Y3 builds the pool at bank 200, no
+            // suicide. Implies --flip68build.
+            if (args.Any(a => string.Equals(a, "--patternaburst", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternABurstBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNABURST ENABLED - MagannathaSePatternABurstBuild selected (implies flip68build)");
+            }
+            if (args.Any(a => string.Equals(a, "--patternjit", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternJitBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNJIT ENABLED - MagannathaSePatternJitBuild selected (implies flip68build)");
+            }
+            if (args.Any(a => string.Equals(a, "--patternjitnw", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternJitNwBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNJITNW ENABLED - MagannathaNwPatternJitBuild selected (implies flip68build)");
+            }
+            // --patternjitstay (owner spec 2026-11-27 11:08): copy of the f166
+            // champion with all workers staying on their own start minerals.
+            if (args.Any(a => string.Equals(a, "--patternjitstay", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternJitStayBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNJITSTAY ENABLED - MagannathaSePatternJitStayBuild selected (implies flip68build)");
+            }
+            // --s3burst=N (owner spec 2026-11-28 11:43): sweep the stay-f166
+            // S3 burst move start frame (SA's first harvest ran 5 frames
+            // behind the other A minerals under the computed f6).
+            var s3BurstArg = args.FirstOrDefault(a => a.StartsWith("--s3burst=", StringComparison.OrdinalIgnoreCase));
+            if (s3BurstArg != null
+                && int.TryParse(s3BurstArg.Substring("--s3burst=".Length), out var parsedS3Burst)
+                && parsedS3Burst >= 1
+                && parsedS3Burst <= 30)
+            {
+                Settings.S3BurstMoveFrameOverride = parsedS3Burst;
+                Console.WriteLine($"S3BURST ENABLED — S3 burst move start frame override {parsedS3Burst}");
+            }
+            // --s3walkba (owner spec 2026-11-28 12:05): try a mineral walk to
+            // BA for the starting angle.
+            if (args.Any(a => string.Equals(a, "--s3walkba", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.S3WalkToBa = true;
+                Console.WriteLine("S3WALKBA ENABLED — S3 opening mineral walk targets BA");
+            }
+            // --s3smarttol=X (owner spec 2026-11-28 11:43 follow-up): fire
+            // S3's SMART SA mid-approach instead of after the burst move's
+            // decel (the residual ~5 frames behind the other A minerals).
+            var s3SmartTolArg = args.FirstOrDefault(a => a.StartsWith("--s3smarttol=", StringComparison.OrdinalIgnoreCase));
+            if (s3SmartTolArg != null
+                && float.TryParse(s3SmartTolArg.Substring("--s3smarttol=".Length), out var parsedS3SmartTol)
+                && parsedS3SmartTol >= 0.25f
+                && parsedS3SmartTol <= 2.0f)
+            {
+                Settings.S3SmartArrivalTolerance = parsedS3SmartTol;
+                Console.WriteLine($"S3SMARTTOL ENABLED — S3 SMART SA arrival tolerance {parsedS3SmartTol}");
+            }
+            if (args.Any(a => string.Equals(a, "--patternaretinside", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternARetInsideBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNARETINSIDE ENABLED - MagannathaSePatternARetInsideBuild selected (implies flip68build)");
+            }
+            if (args.Any(a => string.Equals(a, "--patternalead2", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternARetLead2BuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNALEAD2 ENABLED - MagannathaSePatternARetLead2Build selected (implies flip68build)");
+            }
+            if (args.Any(a => string.Equals(a, "--patternastand1", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternARetStand1BuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNASTAND1 ENABLED - MagannathaSePatternARetStand1Build selected (implies flip68build)");
+            }
+            if (args.Any(a => string.Equals(a, "--patternastand2", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternARetStand2BuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNASTAND2 ENABLED - MagannathaSePatternARetStand2Build selected (implies flip68build)");
+            }
+            if (args.Any(a => string.Equals(a, "--patternahalf1", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternARetHalf1BuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNAHALF1 ENABLED - MagannathaSePatternARetHalf1Build selected (implies flip68build)");
+            }
+            if (args.Any(a => string.Equals(a, "--patternahalf2", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternARetHalf2BuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNAHALF2 ENABLED - MagannathaSePatternARetHalf2Build selected (implies flip68build)");
+            }
+            if (args.Any(a => string.Equals(a, "--patternaharvest", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternAHarvestThruBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNAHARVEST ENABLED - MagannathaSePatternAHarvestThruBuild selected (implies flip68build)");
+            }
+            if (args.Any(a => string.Equals(a, "--patternaharvestfar1", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternAHarvestFar1BuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNAHARVESTFAR1 ENABLED - MagannathaSePatternAHarvestFar1Build selected (implies flip68build)");
+            }
+            if (args.Any(a => string.Equals(a, "--patternaharvestfar2", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternAHarvestFar2BuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNAHARVESTFAR2 ENABLED - MagannathaSePatternAHarvestFar2Build selected (implies flip68build)");
+            }
+            if (args.Any(a => string.Equals(a, "--patternaharvestaim", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternAHarvestAimBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNAHARVESTAIM ENABLED - MagannathaSePatternAHarvestAimBuild selected (implies flip68build)");
+            }
+            if (args.Any(a => string.Equals(a, "--patternaharvestclosest", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternAHarvestClosestBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNAHARVESTCLOSEST ENABLED - MagannathaSePatternAHarvestClosestBuild selected (implies flip68build)");
+            }
+            if (args.Any(a => string.Equals(a, "--patternaharvestwest", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternAHarvestWestBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNAHARVESTWEST ENABLED - MagannathaSePatternAHarvestWestBuild selected (implies flip68build)");
+            }
+            if (args.Any(a => string.Equals(a, "--patternaharvestwestsmart", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.PatternAHarvestWestSmartBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("PATTERNAHARVESTWESTSMART ENABLED - MagannathaSePatternAHarvestWestSmartBuild selected (implies flip68build)");
+            }
+            if (args.Any(a => string.Equals(a, "--stairstep", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.StairStepBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("STAIRSTEP ENABLED - MagannathaSeStairStepBuild selected (implies flip68build)");
+            }
+            // --blackrockswteal (owner spec 2026-11-30, "2027 Season 1 ladder
+            // map rotation.MD"): the first Blackrock build — SW spawn, Teal
+            // measurement test. Implies --flip68build (book-execution mode).
+            if (args.Any(a => string.Equals(a, "--blackrockswteal", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("BLACKROCKSWTEAL ENABLED - BlackrockSwTealBuild selected (implies flip68build)");
+            }
+            // --brswalk=XX (owner spec 2026-11-30 15:33): sweep T1's opening
+            // mineral-walk mineral (SA/SB/BB/BA/YB/YA) against T2's hatchery
+            // hug at 2u east of H1. TA added 2026-12-03 19:06 (owner report:
+            // after the re-role, T1=W3 must arrive TA at f15 like the T3
+            // champion opener — walk straight at TA, move-thru f3).
+            var brsWalkArg = args.FirstOrDefault(a => a.StartsWith("--brswalk=", StringComparison.OrdinalIgnoreCase));
+            if (brsWalkArg != null)
+            {
+                var walkLabel = brsWalkArg.Substring("--brswalk=".Length).Trim().ToUpperInvariant();
+                if (walkLabel == "SA" || walkLabel == "SB" || walkLabel == "BB" || walkLabel == "BA" || walkLabel == "YB" || walkLabel == "YA" || walkLabel == "TA")
+                {
+                    Settings.BlackrockSwTealWalkMineral = walkLabel;
+                    Console.WriteLine($"BRSWALK ENABLED — T1 mineral walk targets {walkLabel}");
+                }
+            }
+            // --brsmove=N (owner spec 2026-11-30 15:56): sweep the frame T1
+            // breaks off its walk to MOVE to TA x,y — hunting the full burst
+            // kick off T2's static hatchery hug.
+            var brsMoveArg = args.FirstOrDefault(a => a.StartsWith("--brsmove=", StringComparison.OrdinalIgnoreCase));
+            if (brsMoveArg != null && int.TryParse(brsMoveArg.Substring("--brsmove=".Length), out var brsMoveFrame) && brsMoveFrame >= 0)
+            {
+                Settings.BlackrockSwTealT1TaMoveFrame = brsMoveFrame;
+                Console.WriteLine($"BRSMOVE ENABLED — T1 TA-move frame {brsMoveFrame}");
+            }
+            // --brst2=N (owner spec 2026-11-30 15:56; seat corrected 18:58 —
+            // the corridor worker is T2 = W1): sweep the frame T2 (W1)
+            // leaves the T3 hug stack to MOVE to the TB-SA midpoint corridor.
+            var brsT2Arg = args.FirstOrDefault(a => a.StartsWith("--brst2=", StringComparison.OrdinalIgnoreCase));
+            if (brsT2Arg != null && int.TryParse(brsT2Arg.Substring("--brst2=".Length), out var brsT2Frame) && brsT2Frame >= 0)
+            {
+                Settings.BlackrockSwTealT2MoveFrame = brsT2Frame;
+                Console.WriteLine($"BRST2 ENABLED — T2 TB-SA midpoint move frame {brsT2Frame}");
+            }
+            // --brst2walk=LABEL (owner spec 2026-12-04 17:00 "Change the
+            // Mineral Walk of T2 to BB"): T2's f0 mineral-walk target.
+            var brsT2WalkArg = args.FirstOrDefault(a => a.StartsWith("--brst2walk=", StringComparison.OrdinalIgnoreCase));
+            if (brsT2WalkArg != null)
+            {
+                Settings.BlackrockSwTealT2WalkMineral = brsT2WalkArg.Substring("--brst2walk=".Length).Trim().ToUpperInvariant();
+                Console.WriteLine($"BRST2WALK ENABLED — T2 f0 mineral walk to {Settings.BlackrockSwTealT2WalkMineral}");
+            }
+            // --brst2burst=N (owner spec 2026-12-04 17:00 "The Egg Burst to TB
+            // on frame 9"): frame-N collision MOVE to TB center off the 13-T4
+            // egg replaces the corridor move.
+            var brsT2BurstArg = args.FirstOrDefault(a => a.StartsWith("--brst2burst=", StringComparison.OrdinalIgnoreCase));
+            if (brsT2BurstArg != null && int.TryParse(brsT2BurstArg.Substring("--brst2burst=".Length), out var brsT2BurstFrame) && brsT2BurstFrame >= 0)
+            {
+                Settings.BlackrockSwTealT2BurstFrame = brsT2BurstFrame;
+                Console.WriteLine($"BRST2BURST ENABLED — T2 egg-burst MOVE to TB at f{brsT2BurstFrame}");
+            }
+            // --brst2t=T (owner spec 2026-11-30 19:21): slide T2's corridor
+            // target from the TB-SA midpoint (0) toward TA's center (1).
+            var brsT2TArg = args.FirstOrDefault(a => a.StartsWith("--brst2t=", StringComparison.OrdinalIgnoreCase));
+            if (brsT2TArg != null && double.TryParse(brsT2TArg.Substring("--brst2t=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsT2T) && brsT2T >= 0)
+            {
+                Settings.BlackrockSwTealT2CorridorT = brsT2T;
+                Console.WriteLine($"BRST2T ENABLED — T2 corridor slide toward TA {brsT2T}");
+            }
+            // --brstbstand=R / --brstbang=DEG / --brstbsmart=N /
+            // --brstbthru=D / --brstbthruframe=N (owner spec 2026-11-30
+            // 19:46): TB harvest stand radius+angle, smart-activation
+            // frame, and move-thru probe depth+frame for W1's TB legs.
+            var brsTbStandArg = args.FirstOrDefault(a => a.StartsWith("--brstbstand=", StringComparison.OrdinalIgnoreCase));
+            if (brsTbStandArg != null && double.TryParse(brsTbStandArg.Substring("--brstbstand=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsTbStand) && brsTbStand >= 0)
+            {
+                Settings.BlackrockSwTealTbStandRadius = brsTbStand;
+                Console.WriteLine($"BRSTBSTAND ENABLED — TB stand radius {brsTbStand}");
+            }
+            var brsTbAngArg = args.FirstOrDefault(a => a.StartsWith("--brstbang=", StringComparison.OrdinalIgnoreCase));
+            if (brsTbAngArg != null && int.TryParse(brsTbAngArg.Substring("--brstbang=".Length), out var brsTbAng))
+            {
+                Settings.BlackrockSwTealTbStandDeg = brsTbAng;
+                Console.WriteLine($"BRSTBANG ENABLED — TB stand angle {brsTbAng}deg");
+            }
+            var brsTbSmartArg = args.FirstOrDefault(a => a.StartsWith("--brstbsmart=", StringComparison.OrdinalIgnoreCase));
+            if (brsTbSmartArg != null && int.TryParse(brsTbSmartArg.Substring("--brstbsmart=".Length), out var brsTbSmart) && brsTbSmart >= 0)
+            {
+                Settings.BlackrockSwTealTbSmartFrame = brsTbSmart;
+                Console.WriteLine($"BRSTBSMART ENABLED — TB smart activation frame {brsTbSmart}");
+            }
+            // --brstbsmart2=N / --brstasmart=N / --brstasmart2=N (owner
+            // report 2026-12-01 08:11): cycle-2 smart re-issue (TB) and
+            // T1 TA speed-mining smart rows.
+            var brsTbSmart2Arg = args.FirstOrDefault(a => a.StartsWith("--brstbsmart2=", StringComparison.OrdinalIgnoreCase));
+            if (brsTbSmart2Arg != null && int.TryParse(brsTbSmart2Arg.Substring("--brstbsmart2=".Length), out var brsTbSmart2) && brsTbSmart2 >= 0)
+            {
+                Settings.BlackrockSwTealTbSmart2Frame = brsTbSmart2;
+                Console.WriteLine($"BRSTBSMART2 ENABLED — TB smart re-issue frame {brsTbSmart2}");
+            }
+            var brsTaSmartArg = args.FirstOrDefault(a => a.StartsWith("--brstasmart=", StringComparison.OrdinalIgnoreCase));
+            if (brsTaSmartArg != null && int.TryParse(brsTaSmartArg.Substring("--brstasmart=".Length), out var brsTaSmart) && brsTaSmart >= 0)
+            {
+                Settings.BlackrockSwTealTaSmartFrame = brsTaSmart;
+                Console.WriteLine($"BRSTASMART ENABLED — TA smart activation frame {brsTaSmart}");
+            }
+            var brsTaSmart2Arg = args.FirstOrDefault(a => a.StartsWith("--brstasmart2=", StringComparison.OrdinalIgnoreCase));
+            if (brsTaSmart2Arg != null && int.TryParse(brsTaSmart2Arg.Substring("--brstasmart2=".Length), out var brsTaSmart2) && brsTaSmart2 >= 0)
+            {
+                Settings.BlackrockSwTealTaSmart2Frame = brsTaSmart2;
+                Console.WriteLine($"BRSTASMART2 ENABLED — TA smart re-issue frame {brsTaSmart2}");
+            }
+            // --brstasmartflip=N (owner spec 2026-12-01 12:45): return-MOVE
+            // at T1's flip frame in TA speed-mining mode.
+            var brsTaSmartFlipArg = args.FirstOrDefault(a => a.StartsWith("--brstasmartflip=", StringComparison.OrdinalIgnoreCase));
+            if (brsTaSmartFlipArg != null && int.TryParse(brsTaSmartFlipArg.Substring("--brstasmartflip=".Length), out var brsTaSmartFlip) && brsTaSmartFlip >= 0)
+            {
+                Settings.BlackrockSwTealTaSmartFlipFrame = brsTaSmartFlip;
+                Console.WriteLine($"BRSTASMARTFLIP ENABLED — TA flip return-MOVE frame {brsTaSmartFlip}");
+            }
+            // --brstasmartreturn=N: return-cargo after the flip Move.
+            var brsTaSmartReturnArg = args.FirstOrDefault(a => a.StartsWith("--brstasmartreturn=", StringComparison.OrdinalIgnoreCase));
+            if (brsTaSmartReturnArg != null && int.TryParse(brsTaSmartReturnArg.Substring("--brstasmartreturn=".Length), out var brsTaSmartReturn) && brsTaSmartReturn >= 0)
+            {
+                Settings.BlackrockSwTealTaSmartReturnFrame = brsTaSmartReturn;
+                Console.WriteLine($"BRSTASMARTRETURN ENABLED — TA smart return frame {brsTaSmartReturn}");
+            }
+            // --brsretdist=D / --brstbsmartflip=N (owner spec 2026-12-01
+            // 13:02): distance-triggered smart return (both miners) and
+            // T2's flip return-MOVE frame.
+            var brsRetDistArg = args.FirstOrDefault(a => a.StartsWith("--brsretdist=", StringComparison.OrdinalIgnoreCase));
+            if (brsRetDistArg != null && double.TryParse(brsRetDistArg.Substring("--brsretdist=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsRetDist) && brsRetDist > 0)
+            {
+                Settings.BlackrockSwTealReturnDist = brsRetDist;
+                Console.WriteLine($"BRSRETDIST ENABLED — distance-triggered smart return at {brsRetDist}u");
+            }
+            var brsTbSmartFlipArg = args.FirstOrDefault(a => a.StartsWith("--brstbsmartflip=", StringComparison.OrdinalIgnoreCase));
+            if (brsTbSmartFlipArg != null && int.TryParse(brsTbSmartFlipArg.Substring("--brstbsmartflip=".Length), out var brsTbSmartFlip) && brsTbSmartFlip >= 0)
+            {
+                Settings.BlackrockSwTealTbSmartFlipFrame = brsTbSmartFlip;
+                Console.WriteLine($"BRSTBSMARTFLIP ENABLED — TB flip return-MOVE frame {brsTbSmartFlip}");
+            }
+            // --brstbchain (owner spec 2026-12-01 13:02): queued move-thru +
+            // re-gather chain behind the distance Return.
+            if (args.Any(a => string.Equals(a, "--brstbchain", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealTbChain = true;
+                Console.WriteLine("BRSTBCHAIN ENABLED — queued TB move-thru + re-gather behind the return");
+            }
+            // --brstachain / --brstachaindepth=D (owner spec 2026-12-01
+            // 13:24 "now we work on the gather leg ... a move thru to the
+            // mineral and a Smart Harvest"): the same queued chain behind
+            // T1's TA distance Return.
+            if (args.Any(a => string.Equals(a, "--brstachain", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealTaChain = true;
+                Console.WriteLine("BRSTACHAIN ENABLED — queued TA move-thru + re-gather behind the return");
+            }
+            var brsTaChainDepthArg = args.FirstOrDefault(a => a.StartsWith("--brstachaindepth=", StringComparison.OrdinalIgnoreCase));
+            if (brsTaChainDepthArg != null && double.TryParse(brsTaChainDepthArg.Substring("--brstachaindepth=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsTaChainDepth) && brsTaChainDepth > 0)
+            {
+                Settings.BlackrockSwTealTaThruChainDepth = brsTaChainDepth;
+                Console.WriteLine($"BRSTACHAINDEPTH ENABLED — TA chain move-thru depth {brsTaChainDepth}");
+            }
+            // --brstbchaindepth=D (2026-12-01 13:24 sweep): TB chain depth
+            // override, same law as the TA depth knob.
+            var brsTbChainDepthArg = args.FirstOrDefault(a => a.StartsWith("--brstbchaindepth=", StringComparison.OrdinalIgnoreCase));
+            if (brsTbChainDepthArg != null && double.TryParse(brsTbChainDepthArg.Substring("--brstbchaindepth=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsTbChainDepth) && brsTbChainDepth > 0)
+            {
+                Settings.BlackrockSwTealTbThruChainDepth = brsTbChainDepth;
+                Console.WriteLine($"BRSTBCHAINDEPTH ENABLED — TB chain move-thru depth {brsTbChainDepth}");
+            }
+            // --brstbface=DEG / --brstaface=DEG / --brsfacehf=N /
+            // --brsfacedist=U (owner spec 2026-12-01 13:48): queued facing
+            // commands around the flip and the cargo return — "TB miner to
+            // face East ... a TA miner would face West".
+            var brsTbFaceArg = args.FirstOrDefault(a => a.StartsWith("--brstbface=", StringComparison.OrdinalIgnoreCase));
+            if (brsTbFaceArg != null && int.TryParse(brsTbFaceArg.Substring("--brstbface=".Length), out var brsTbFace) && brsTbFace >= 0)
+            {
+                Settings.BlackrockSwTealTbFaceDeg = brsTbFace;
+                Console.WriteLine($"BRSTBFACE ENABLED — TB queued facing {brsTbFace}deg");
+            }
+            var brsTaFaceArg = args.FirstOrDefault(a => a.StartsWith("--brstaface=", StringComparison.OrdinalIgnoreCase));
+            if (brsTaFaceArg != null && int.TryParse(brsTaFaceArg.Substring("--brstaface=".Length), out var brsTaFace) && brsTaFace >= 0)
+            {
+                Settings.BlackrockSwTealTaFaceDeg = brsTaFace;
+                Console.WriteLine($"BRSTAFACE ENABLED — TA queued facing {brsTaFace}deg");
+            }
+            var brsFaceHfArg = args.FirstOrDefault(a => a.StartsWith("--brsfacehf=", StringComparison.OrdinalIgnoreCase));
+            if (brsFaceHfArg != null && int.TryParse(brsFaceHfArg.Substring("--brsfacehf=".Length), out var brsFaceHf) && brsFaceHf > 0)
+            {
+                Settings.BlackrockSwTealFaceHarvestFrames = brsFaceHf;
+                Console.WriteLine($"BRSFACEHF ENABLED — face queued at {brsFaceHf} harvest frames");
+            }
+            var brsFaceDistArg = args.FirstOrDefault(a => a.StartsWith("--brsfacedist=", StringComparison.OrdinalIgnoreCase));
+            if (brsFaceDistArg != null && double.TryParse(brsFaceDistArg.Substring("--brsfacedist=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsFaceDist) && brsFaceDist > 0)
+            {
+                Settings.BlackrockSwTealFaceDist = brsFaceDist;
+                Console.WriteLine($"BRSFACEDIST ENABLED — face move distance {brsFaceDist}u");
+            }
+            // --brsnodecel / --brsgatetol=U (owner law 2026-12-01 14:23):
+            // "every leg that has a move by the worker must be a move that
+            // defeats deceleration".
+            if (args.Any(a => string.Equals(a, "--brsnodecel", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealNoDecel = true;
+                Console.WriteLine("BRSNODECEL ENABLED — through-moves + distance-gated gathers on the corridor and chain legs");
+            }
+            var brsGateTolArg = args.FirstOrDefault(a => a.StartsWith("--brsgatetol=", StringComparison.OrdinalIgnoreCase));
+            if (brsGateTolArg != null && double.TryParse(brsGateTolArg.Substring("--brsgatetol=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsGateTol) && brsGateTol > 0)
+            {
+                Settings.BlackrockSwTealGatherGateTol = brsGateTol;
+                Console.WriteLine($"BRSGATETOL ENABLED — gather distance-gate tolerance {brsGateTol}u");
+            }
+            // --brst1walkgate=D (owner spec 2026-12-07 16:37 "T1 needs to
+            // mineral Walk thru T3 to avoid collision"): T1's loop gather
+            // gate tolerance — the SMART fires farther out so T1 walks
+            // (collision-free) through T3's solid pin instead of grinding
+            // into it on the solid chain move.
+            var brsT1WalkGateArg = args.FirstOrDefault(a => a.StartsWith("--brst1walkgate=", StringComparison.OrdinalIgnoreCase));
+            if (brsT1WalkGateArg != null && double.TryParse(brsT1WalkGateArg.Substring("--brst1walkgate=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsT1WalkGate) && brsT1WalkGate > 0)
+            {
+                Settings.BlackrockSwTealT1WalkGate = brsT1WalkGate;
+                Console.WriteLine($"BRST1WALKGATE ENABLED — T1 loop gather gate tolerance {brsT1WalkGate}u (walk through the pin)");
+            }
+            // --brsloop (owner spec 2026-12-01 15:00): the one-shot book is
+            // consumed after cycle 1, so later flips got no flip move. Loop the
+            // steady cycle so every flip gets the flip move + nodecel return +
+            // chain + gather legs. Miners no longer need the suicide/attack
+            // rows; W3 + the park squad still end the game at f762.
+            if (args.Any(a => string.Equals(a, "--brsloop", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealLoop = true;
+                Console.WriteLine("BRSLOOP ENABLED — steady cycle loops via Jump so every flip gets the flip move");
+            }
+            // --brst2rotate (owner spec 2026-12-07 20:17): T2's TB loop runs two
+            // cycles then rotates in one mineral to SA (see Settings).
+            // --brsrotate (owner spec 2026-12-07 22:02 "please complete"):
+            // the labeltest seat's S3/B1/Y2 rotation tails (see Settings).
+            if (args.Any(a => string.Equals(a, "--brsrotate", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealRotate = true;
+                Console.WriteLine("BRSROTATE ENABLED - S3 SA->SB, B1 BA->BB, Y2 YB->BA rotation tails");
+            }
+            if (args.Any(a => string.Equals(a, "--brst2rotate", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealT2Rotate = true;
+                Console.WriteLine("BRST2ROTATE ENABLED — T2 exits TB after two cycles and rotates to SA");
+            }
+            // --brst3 (owner spec 2026-12-01 16:58 "Bring in T3"): T3 partners
+            // T1 on TA — hug f0 (bursts untouched), f17 move onto TA, park on
+            // the rim, hf43 mineral walk in just before T1's flip, then T1's
+            // steady loop.
+            if (args.Any(a => string.Equals(a, "--brst3", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealT3 = true;
+                Console.WriteLine("BRST3 ENABLED — T3 partners T1 on TA: f17 position, hf43 entry, shared steady loop");
+            }
+            // --brst3move=N (owner measurement 2026-12-01, brs_t3_1): override
+            // T3's f17 move-onto-TA frame.
+            var brsT3MoveArg = args.FirstOrDefault(a => a.StartsWith("--brst3move=", StringComparison.OrdinalIgnoreCase));
+            if (brsT3MoveArg != null && int.TryParse(brsT3MoveArg.Substring("--brst3move=".Length), out var brsT3Move) && brsT3Move >= 0)
+            {
+                Settings.BlackrockSwTealT3MoveFrame = brsT3Move;
+                Console.WriteLine($"BRST3MOVE ENABLED — T3 move-onto-TA frame {brsT3Move}");
+            }
+            // --brspool (owner spec 2026-12-01 18:49): Spawning Pool telemetry
+            // exercise — T1 bursts off T3's TA pin at the cycle-2 flip and runs
+            // the pool leg (burst move-thru past the hatchery -> distance Smart
+            // Return -> move-thru 0.528 past the pool -> snap move); T3 hugs TA
+            // parked, then takes TA over on T1's loop legs.
+            if (args.Any(a => string.Equals(a, "--brspool", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealPool = true;
+                Console.WriteLine("BRSPOOL ENABLED — T1 cycle-2 pool-run telemetry, T3 pins TA for the burst");
+            }
+            // --brspoolclear=U: burst-target clearance past the hatchery box
+            // exit on the hatchery->pool line.
+            var brsPoolClearArg = args.FirstOrDefault(a => a.StartsWith("--brspoolclear=", StringComparison.OrdinalIgnoreCase));
+            if (brsPoolClearArg != null && double.TryParse(brsPoolClearArg.Substring("--brspoolclear=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsPoolClear) && brsPoolClear >= 0)
+            {
+                Settings.BlackrockSwTealPoolClear = brsPoolClear;
+                Console.WriteLine($"BRSPOOLCLEAR ENABLED — burst target {brsPoolClear}u past the hatchery exit");
+            }
+            // --brspoolretd=D: distance from the literal pool-side rim gate G
+            // at which the pool-run Smart Return fires ("the very next frame").
+            var brsPoolRetdArg = args.FirstOrDefault(a => a.StartsWith("--brspoolretd=", StringComparison.OrdinalIgnoreCase));
+            if (brsPoolRetdArg != null && double.TryParse(brsPoolRetdArg.Substring("--brspoolretd=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsPoolRetd) && brsPoolRetd >= 0)
+            {
+                Settings.BlackrockSwTealPoolReturnDist = brsPoolRetd;
+                Console.WriteLine($"BRSPOOLRETD ENABLED — pool-run smart return fires within {brsPoolRetd}u of the rim gate");
+            }
+            // --brst3gatherdelay=N: frames after T1's flip releases the pin
+            // gate before T3's gather fires (burst body must clear first).
+            var brsT3GatherDelayArg = args.FirstOrDefault(a => a.StartsWith("--brst3gatherdelay=", StringComparison.OrdinalIgnoreCase));
+            if (brsT3GatherDelayArg != null && int.TryParse(brsT3GatherDelayArg.Substring("--brst3gatherdelay=".Length), out var brsT3GatherDelay) && brsT3GatherDelay >= 0)
+            {
+                Settings.BlackrockSwTealT3GatherDelay = brsT3GatherDelay;
+                Console.WriteLine($"BRST3GATHERDELAY ENABLED — T3 re-gather {brsT3GatherDelay}f after T1's flip releases the pin");
+            }
+            // --brspool3 (owner spec 2026-12-02 04:36): the --brspool pool
+            // run with the roles swapped — T3 builds the pool, T1 pins.
+            if (args.Any(a => string.Equals(a, "--brspool3", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealPoolT3 = true;
+                Console.WriteLine("BRSPOOL3 ENABLED — T3 cycle-2 pool-run telemetry, T1 pins TA for the burst");
+            }
+            // --brst3pooldelay=N: frames after T3's cycle-1 return fires
+            // before its cycle-2 swing chain fires (the flip must land after
+            // T1's pin parks).
+            var brsT3PoolDelayArg = args.FirstOrDefault(a => a.StartsWith("--brst3pooldelay=", StringComparison.OrdinalIgnoreCase));
+            if (brsT3PoolDelayArg != null && int.TryParse(brsT3PoolDelayArg.Substring("--brst3pooldelay=".Length), out var brsT3PoolDelay) && brsT3PoolDelay >= 0)
+            {
+                Settings.BlackrockSwTealPoolT3ChainDelay = brsT3PoolDelay;
+                Console.WriteLine($"BRST3POOLDELAY ENABLED — T3 swing chain {brsT3PoolDelay}f after its cycle-1 return");
+            }
+            // --brspool3pingather=N: frames after T1's pin-release hf43 wait
+            // passes before T1's re-gather fires — must land AFTER the burst
+            // kick window (a harvest-state pin body is collision-free).
+            var brsPool3PinGatherArg = args.FirstOrDefault(a => a.StartsWith("--brspool3pingather=", StringComparison.OrdinalIgnoreCase));
+            if (brsPool3PinGatherArg != null && int.TryParse(brsPool3PinGatherArg.Substring("--brspool3pingather=".Length), out var brsPool3PinGather) && brsPool3PinGather >= 0)
+            {
+                Settings.BlackrockSwTealPoolT3PinGatherDelay = brsPool3PinGather;
+                Console.WriteLine($"BRSPOOL3PINGATHER ENABLED — T1 pin re-gather {brsPool3PinGather}f after the release wait");
+            }
+            // --brspool340 (owner spec 2026-12-02 10:57): the pool ladder's
+            // next rung — T1 builds at its third flip, T3 pins with cargo.
+            if (args.Any(a => string.Equals(a, "--brspool340", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealPool340 = true;
+                Console.WriteLine("BRSPOOL340 ENABLED — T1 third-flip pool run, T3 pins TA with cargo");
+            }
+            // --brspool340pinret=N: frames after T1's set-3 hf43 before T3's
+            // return-cargo fires (must land after the kick window).
+            var brsPool340PinRetArg = args.FirstOrDefault(a => a.StartsWith("--brspool340pinret=", StringComparison.OrdinalIgnoreCase));
+            if (brsPool340PinRetArg != null && int.TryParse(brsPool340PinRetArg.Substring("--brspool340pinret=".Length), out var brsPool340PinRet) && brsPool340PinRet >= 0)
+            {
+                Settings.BlackrockSwTealPool340PinReturnDelay = brsPool340PinRet;
+                Console.WriteLine($"BRSPOOL340PINRET ENABLED — T3 pin return {brsPool340PinRet}f after the release");
+            }
+            // --brspool388 (owner spec 2026-12-08 07:19 "Change the Pool
+            // Builder to T3 and miner one more Mineral"): T3 builds at its
+            // third flip, T1 walks the empty pin.
+            if (args.Any(a => string.Equals(a, "--brspool388", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealPool388 = true;
+                Console.WriteLine("BRSPOOL388 ENABLED — T3 third-flip pool run, T1 pins TA empty");
+            }
+            var brsPool388FloorArg = args.FirstOrDefault(a => a.StartsWith("--brspool388holdfloor=", StringComparison.OrdinalIgnoreCase));
+            if (brsPool388FloorArg != null && int.TryParse(brsPool388FloorArg.Substring("--brspool388holdfloor=".Length), out var brsPool388Floor) && brsPool388Floor >= 0)
+            {
+                Settings.BlackrockSwTealPool388HoldFloor = brsPool388Floor;
+                Console.WriteLine($"BRSPOOL388HOLDFLOOR ENABLED — T1 pin hold floor f{brsPool388Floor}");
+            }
+            var brsPool388PinGatherArg = args.FirstOrDefault(a => a.StartsWith("--brspool388pingather=", StringComparison.OrdinalIgnoreCase));
+            if (brsPool388PinGatherArg != null && int.TryParse(brsPool388PinGatherArg.Substring("--brspool388pingather=".Length), out var brsPool388PinGather) && brsPool388PinGather >= 0)
+            {
+                Settings.BlackrockSwTealPool388PinGatherDelay = brsPool388PinGather;
+                Console.WriteLine($"BRSPOOL388PINGATHER ENABLED — T1 pin re-gather {brsPool388PinGather}f after the hold");
+            }
+            var brsPool388PinDepthArg = args.FirstOrDefault(a => a.StartsWith("--brspool388pindepth=", StringComparison.OrdinalIgnoreCase));
+            if (brsPool388PinDepthArg != null && float.TryParse(brsPool388PinDepthArg.Substring("--brspool388pindepth=".Length), NumberStyles.Float, CultureInfo.InvariantCulture, out var brsPool388PinDepth) && brsPool388PinDepth > 0)
+            {
+                Settings.BlackrockSwTealPool388PinDepth = brsPool388PinDepth;
+                Console.WriteLine($"BRSPOOL388PINDEPTH ENABLED — T1 pin stand depth {brsPool388PinDepth}u from TA center on the burst line");
+            }
+            if (args.Any(a => string.Equals(a, "--brspool388pinearly", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealPool388PinEarly = true;
+                Console.WriteLine("BRSPOOL388PINEARLY ENABLED — T1 skips set 3, parks the empty pin before T3's flip");
+            }
+            if (args.Any(a => string.Equals(a, "--brs13t4keep", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTeal13T4Keep = true;
+                Console.WriteLine("BRS13T4KEEP ENABLED — the f0 egg is kept (no cancel), hatches into the pre-pool 13-T4");
+            }
+            if (args.Any(a => string.Equals(a, "--brspool388t1build", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealPool388T1Build = true;
+                Console.WriteLine("BRSPOOL388T1BUILD ENABLED — T1 builds the pool at its flip 4, T3 mines set 4 then loops");
+            }
+            if (args.Any(a => string.Equals(a, "--brspool388t3late", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealPool388T3Late = true;
+                Console.WriteLine("BRSPOOL388T3LATE ENABLED — T3 builds the pool at its flip 4 (one set later), T1 loops TA");
+            }
+            if (args.Any(a => string.Equals(a, "--brsstaydronefirst", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealStayDroneFirst = true;
+                Console.WriteLine("BRSSTAYDRONEFIRST ENABLED — post-pool ladder: drone at 50, overlord at 100, drone at next 50");
+            }
+            if (args.Any(a => string.Equals(a, "--brst4gas", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealT4Gas = true;
+                Console.WriteLine("BRST4GAS ENABLED — the drone-first drone mines TB once then builds a plain extractor on VB");
+            }
+            var brsSaPinDepthArg = args.FirstOrDefault(a => a.StartsWith("--brssapindepth=", StringComparison.OrdinalIgnoreCase));
+            if (brsSaPinDepthArg != null && float.TryParse(brsSaPinDepthArg.Substring("--brssapindepth=".Length), NumberStyles.Float, CultureInfo.InvariantCulture, out var brsSaPinDepth) && brsSaPinDepth > 0)
+            {
+                Settings.BlackrockSwTealSaPinDepth = brsSaPinDepth;
+                Console.WriteLine($"BRSSAPINDEPTH ENABLED — S3 SA pin stand depth {brsSaPinDepth}u from SA center on the SA->hatchery line");
+            }
+            // --brspool388stay (owner spec 2026-12-08 13:32): no-rotate T3-pool
+            // variant — T2 bank-200 TB/TA switch, T3 builds on arrival, 13-T4
+            // drone to TB + overlord after pool start.
+            if (args.Any(a => string.Equals(a, "--brspool388stay", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealPool388Stay = true;
+                Console.WriteLine("BRSPOOL388STAY ENABLED — T2 bank-200 TB/TA switch, T3 builds pool, 13-T4->TB + overlord");
+            }
+            // --brs13pool (owner spec 2026-12-02 13:22 "Lets make a copy of
+            // this with '13 Pool' We will add W4 and W5 in now"): W4 (S1)
+            // mines SA first with T1's champion book; W5 (S3) hugs the
+            // hatchery, parks on SA, waits for a turn, partners SA.
+            if (args.Any(a => string.Equals(a, "--brs13pool", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTeal13Pool = true;
+                Console.WriteLine("BRS13POOL ENABLED — W4(S1)+W5(S3) pair-mine SA (W4 champion, W5 hug->park->partner)");
+            }
+            // --brsw4walk=XX (owner spec 2026-12-02 13:22): W4's f0
+            // mineral-walk target — BA, YB, or YA (owner's guess: YA).
+            var brsW4WalkArg = args.FirstOrDefault(a => a.StartsWith("--brsw4walk=", StringComparison.OrdinalIgnoreCase));
+            if (brsW4WalkArg != null)
+            {
+                var w4WalkLabel = brsW4WalkArg.Substring("--brsw4walk=".Length).Trim().ToUpperInvariant();
+                if (w4WalkLabel.Length > 0)
+                {
+                    Settings.BlackrockSwTealW4WalkMineral = w4WalkLabel;
+                    Console.WriteLine($"BRSW4WALK ENABLED — W4 mineral walk target {w4WalkLabel}");
+                }
+            }
+            // --brs13morph (owner spec 2026-12-02 15:07): S1 move-thru
+            // opener, S3 back on the suicide squad, most-west larva morphs
+            // to a drone at f0 (bump measurement against S1's opening leg).
+            if (args.Any(a => string.Equals(a, "--brs13morph", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTeal13PoolMorph = true;
+                Console.WriteLine("BRS13MORPH ENABLED — S1 move-thru opener, S3 on squad, morph the larva under S1 at f0");
+            }
+            // --brsw4farwalk=LABEL (owner spec 2026-12-02 16:01 "Start S1 on
+            // a mineral Walk to M42-E12"): --brs13morph variant — S1's f0
+            // walk target becomes a far mineral, resolved live by label ->
+            // position -> observation tag (far-mineral tags are per-game
+            // ephemeral, never hardcoded).
+            var brsW4FarWalkArg = args.FirstOrDefault(a => a.StartsWith("--brsw4farwalk=", StringComparison.OrdinalIgnoreCase));
+            if (brsW4FarWalkArg != null)
+            {
+                var farWalkLabel = brsW4FarWalkArg.Substring("--brsw4farwalk=".Length).Trim().ToUpperInvariant();
+                if (farWalkLabel.Length > 0)
+                {
+                    Settings.BlackrockSwTealW4FarWalkLabel = farWalkLabel;
+                    Console.WriteLine($"BRSW4FARWALK ENABLED — S1 f0 mineral walk target label {farWalkLabel} (live tag by position)");
+                }
+            }
+            // --brsw4samove=N (owner spec 2026-12-02 16:01): the far-walk
+            // variant's SA move-thru frame (default 6 — "mineral walk 5
+            // frames then move thru on frame 6").
+            var brsW4SaMoveArg = args.FirstOrDefault(a => a.StartsWith("--brsw4samove=", StringComparison.OrdinalIgnoreCase));
+            if (brsW4SaMoveArg != null && int.TryParse(brsW4SaMoveArg.Substring("--brsw4samove=".Length), out var brsW4SaMove) && brsW4SaMove >= 0)
+            {
+                Settings.BlackrockSwTealW4SaMoveFrame = brsW4SaMove;
+                Console.WriteLine($"BRSW4SAMOVE SET — S1 far-walk SA move-thru frame {brsW4SaMove}");
+            }
+            // --brs13t4 (owner spec 2026-12-03 04:53): the 13-T4 variant —
+            // morph labeled 13-T4, W4's cycle-1 flip becomes a bump leg
+            // onto the egg + rally-to-TA, W5 takes the M42-E12 far walk and
+            // bursts to BB, W7 walks to SA and partners with W4.
+            // --brst4rallyprobe=TA|SMR (owner spec 2026-12-03 19:42: "change
+            // the Rally Point of the Morph back and Forth from TA to SMR
+            // point" — first the transparency law probe): one-shot rally on
+            // the egg the frame after it is observed.
+            var brsT4RallyProbeArg = args.FirstOrDefault(a => a.StartsWith("--brst4rallyprobe=", StringComparison.OrdinalIgnoreCase));
+            if (brsT4RallyProbeArg != null)
+            {
+                var probeTarget = brsT4RallyProbeArg.Substring("--brst4rallyprobe=".Length).Trim().ToUpperInvariant();
+                if (probeTarget == "TA" || probeTarget == "SMR")
+                {
+                    Settings.BlackrockSwTeal13T4RallyProbe = probeTarget;
+                    Console.WriteLine($"BRS13T4 RALLY PROBE ENABLED - egg rally to {probeTarget} at egg-observe + 1 frame");
+                }
+            }
+            // --brstbegg=D (owner spec 2026-12-03 20:30): T2's loop return
+            // leg bursts off the 13-T4 egg — post-deposit walk to TB, then a
+            // distance-gated burst move at the egg.
+            var brsTbEggArg = args.FirstOrDefault(a => a.StartsWith("--brstbegg=", StringComparison.OrdinalIgnoreCase));
+            if (brsTbEggArg != null && double.TryParse(brsTbEggArg.Substring("--brstbegg=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsTbEgg) && brsTbEgg > 0)
+            {
+                Settings.BlackrockSwTealTbEggBurst = brsTbEgg;
+                Console.WriteLine($"BRSTBEGG ENABLED - T2 egg burst return leg, gate D={brsTbEgg}");
+            }
+            // --brstbeggwalk=LABEL (owner spec 2026-12-03 20:30): the
+            // egg-burst walk's target mineral — the walk LINE chooses the
+            // egg crossing.
+            var brsTbEggWalkArg = args.FirstOrDefault(a => a.StartsWith("--brstbeggwalk=", StringComparison.OrdinalIgnoreCase));
+            if (brsTbEggWalkArg != null)
+            {
+                var eggWalkLabel = brsTbEggWalkArg.Substring("--brstbeggwalk=".Length).Trim().ToUpperInvariant();
+                if (eggWalkLabel == "SA" || eggWalkLabel == "SB" || eggWalkLabel == "BB" || eggWalkLabel == "BA" || eggWalkLabel == "YB" || eggWalkLabel == "YA" || eggWalkLabel == "TA" || eggWalkLabel == "TB")
+                {
+                    Settings.BlackrockSwTealTbEggBurstWalk = eggWalkLabel;
+                    Console.WriteLine($"BRSTBEGGWALK ENABLED - egg burst walk targets {eggWalkLabel}");
+                }
+            }
+            // --brstbeggeast=E (owner spec 2026-12-03 20:30): shift the
+            // egg-burst return aim + gate E units east — the deposit moves
+            // east of the egg so the walk crosses its center.
+            var brsTbEggEastArg = args.FirstOrDefault(a => a.StartsWith("--brstbeggeast=", StringComparison.OrdinalIgnoreCase));
+            if (brsTbEggEastArg != null && double.TryParse(brsTbEggEastArg.Substring("--brstbeggeast=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsTbEggEast) && brsTbEggEast > 0)
+            {
+                Settings.BlackrockSwTealTbEggBurstEast = brsTbEggEast;
+                Console.WriteLine($"BRSTBEGGEAST ENABLED - egg burst return shifted {brsTbEggEast} east");
+            }
+            // --brstbegggate=G (owner spec 2026-12-03 20:30): south-offset
+            // of the burst move's gate point along the egg->TB line — the
+            // radial eject must fire on the egg's south half.
+            var brsTbEggGateArg = args.FirstOrDefault(a => a.StartsWith("--brstbegggate=", StringComparison.OrdinalIgnoreCase));
+            if (brsTbEggGateArg != null && double.TryParse(brsTbEggGateArg.Substring("--brstbegggate=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsTbEggGate) && brsTbEggGate >= 0)
+            {
+                Settings.BlackrockSwTealTbEggBurstGate = brsTbEggGate;
+                Console.WriteLine($"BRSTBEGGGATE ENABLED - egg burst gate {brsTbEggGate} toward TB");
+            }
+            // --brstbeggne (owner spec 2026-12-04 02:09): NE-walk variant -
+            // see the Settings comment.
+            if (args.Any(a => string.Equals(a, "--brstbeggne", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealTbEggBurstNe = true;
+                Console.WriteLine("BRSTBEGGNE ENABLED - egg burst return walks NE past the egg");
+            }
+            // --brstbeggned=D: NE-walk gate distance from the egg center
+            // (default 0.6 = fires on the last frames before contact).
+            var brsTbEggNedArg = args.FirstOrDefault(a => a.StartsWith("--brstbeggned=", StringComparison.OrdinalIgnoreCase));
+            if (brsTbEggNedArg != null && double.TryParse(brsTbEggNedArg.Substring("--brstbeggned=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsTbEggNed) && brsTbEggNed > 0)
+            {
+                Settings.BlackrockSwTealTbEggBurstNeGate = brsTbEggNed;
+                Console.WriteLine($"BRSTBEGGNED ENABLED - NE walk gate {brsTbEggNed} from egg");
+            }
+            // --brstbeggnep=X,Y[,D]: SMART-return fire point NE of the egg
+            // (default (17.15,13.85) @0.5 - the deposit lands NE of the egg
+            // so the SB walk crosses it near dead-center).
+            var brsTbEggNepArg = args.FirstOrDefault(a => a.StartsWith("--brstbeggnep=", StringComparison.OrdinalIgnoreCase));
+            if (brsTbEggNepArg != null)
+            {
+                var nepParts = brsTbEggNepArg.Substring("--brstbeggnep=".Length).Split(',');
+                if (nepParts.Length >= 2
+                    && double.TryParse(nepParts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var nepX)
+                    && double.TryParse(nepParts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var nepY))
+                {
+                    Settings.BlackrockSwTealTbEggBurstNePointX = nepX;
+                    Settings.BlackrockSwTealTbEggBurstNePointY = nepY;
+                    if (nepParts.Length >= 3 && double.TryParse(nepParts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var nepD) && nepD > 0)
+                    {
+                        Settings.BlackrockSwTealTbEggBurstNePointDist = nepD;
+                    }
+                    Console.WriteLine($"BRSTBEGGNEP ENABLED - NE return point ({nepX},{nepY})");
+                }
+            }
+            if (args.Any(a => string.Equals(a, "--brs13t4", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTeal13T4 = true;
+                Console.WriteLine("BRS13T4 ENABLED — morph labeled 13-T4, W4 egg-flip+rally, W5 far-walk burst to BB, W7 SA partner");
+            }
+            // --brs13t4cancel (owner spec 2026-12-03 14:58): f0 morph ->
+            // same-frame cancel (refund) -> second TRAIN_DRONE on the
+            // hatchery so the game's larva selection is measured.
+            if (args.Any(a => string.Equals(a, "--brs13t4cancel", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTeal13T4Cancel = true;
+                Console.WriteLine("BRS13T4CANCEL ENABLED — f0 morph/cancel/refund + game-selected second morph");
+            }
+            // --brs13t4cancelat=N (owner spec 2026-12-04 07:21): cancel the
+            // 13-T4 egg N frames after the morph — "does the burst remain".
+            var brs13t4CancelAtArg = args.FirstOrDefault(a => a.StartsWith("--brs13t4cancelat=", StringComparison.OrdinalIgnoreCase));
+            if (brs13t4CancelAtArg != null && int.TryParse(brs13t4CancelAtArg.Split('=')[1], out var brs13t4CancelAtVal))
+            {
+                Settings.BlackrockSwTeal13T4CancelAt = brs13t4CancelAtVal;
+                Console.WriteLine($"BRS13T4CANCELAT ENABLED — 13-T4 egg cancelled at morph+{brs13t4CancelAtVal} (burst-remains probe)");
+            }
+            // --brs13t4cycle: cancel -> morph (East) -> cancel -> morph (West, kept as the boost).
+            if (args.Any(a => string.Equals(a, "--brs13t4cycle", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTeal13T4Cycle = true;
+                Console.WriteLine("BRS13T4CYCLE ENABLED — cancel central, morph East (cancel), morph West (kept as the boost)");
+            }
+            // --brsrace (owner spec 2026-12-04 07:21): S3 (W5) East+far-walk
+            // + West-egg burst to TB vs T2 (W2) f0 move-thru to TB.
+            if (args.Any(a => string.Equals(a, "--brsrace", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealRace = true;
+                Console.WriteLine("BRSRACE ENABLED — W5 East+far-walk burst to TB vs W2 move-thru to TB");
+            }
+            var brsRaceWalkArg = args.FirstOrDefault(a => a.StartsWith("--brsracewalk=", StringComparison.OrdinalIgnoreCase));
+            if (brsRaceWalkArg != null && int.TryParse(brsRaceWalkArg.Split('=')[1], out var brsRaceWalkVal))
+            {
+                Settings.BlackrockSwTealRaceWalkFrame = brsRaceWalkVal;
+                Console.WriteLine($"BRSRACEWALK — W5 far walk takes over at f{brsRaceWalkVal}");
+            }
+            var brsRaceBurstArg = args.FirstOrDefault(a => a.StartsWith("--brsraceburst=", StringComparison.OrdinalIgnoreCase));
+            if (brsRaceBurstArg != null && int.TryParse(brsRaceBurstArg.Split('=')[1], out var brsRaceBurstVal))
+            {
+                Settings.BlackrockSwTealRaceBurstFrame = brsRaceBurstVal;
+                Console.WriteLine($"BRSRACEBURST — W5 burst MOVE to TB at f{brsRaceBurstVal}");
+            }
+            // --brss1egg (owner spec 2026-12-04 10:31): S1 holds SA-side of
+            // the West-egg larva; move-thru SA the frame the egg appears.
+            if (args.Any(a => string.Equals(a, "--brss1egg", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealS1Egg = true;
+                Console.WriteLine("BRSS1EGG ENABLED — S1 holds for the West egg, move-thru SA on its appearance frame");
+            }
+            var brsS1EggPArg = args.FirstOrDefault(a => a.StartsWith("--brss1eggp=", StringComparison.OrdinalIgnoreCase));
+            if (brsS1EggPArg != null)
+            {
+                var s1eParts = brsS1EggPArg.Substring("--brss1eggp=".Length).Split(',');
+                if (s1eParts.Length == 2
+                    && float.TryParse(s1eParts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s1eX)
+                    && float.TryParse(s1eParts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s1eY))
+                {
+                    Settings.BlackrockSwTealS1EggX = s1eX;
+                    Settings.BlackrockSwTealS1EggY = s1eY;
+                    Console.WriteLine($"BRSS1EGGP — S1 hold point ({s1eX},{s1eY})");
+                }
+            }
+            // --brss2sb (owner spec 2026-12-04 14:15): W6 straight to SB —
+            // the only straight-to-mineral opener in the build.
+            if (args.Any(a => string.Equals(a, "--brss2sb", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealS2Sb = true;
+                Console.WriteLine("BRSS2SB ENABLED — S2 (W6) straight-to-SB speed mine");
+            }
+            // --brss2thrudepth=D / --brss2thrudeg=DEG (owner spec
+            // 2026-12-04 17:00 "Work on the Move Thru Point for SB"):
+            // S2's opener move-thru target off the hatchery line.
+            var brsS2ThruDepthArg = args.FirstOrDefault(a => a.StartsWith("--brss2thrudepth=", StringComparison.OrdinalIgnoreCase));
+            if (brsS2ThruDepthArg != null && double.TryParse(brsS2ThruDepthArg.Substring("--brss2thrudepth=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsS2ThruDepth) && brsS2ThruDepth > 0)
+            {
+                Settings.BlackrockSwTealS2ThruDepth = brsS2ThruDepth;
+                Console.WriteLine($"BRSS2THRUDEPTH={brsS2ThruDepth} — S2 opener move-thru depth off SB center");
+            }
+            var brsS2ThruDegArg = args.FirstOrDefault(a => a.StartsWith("--brss2thrudeg=", StringComparison.OrdinalIgnoreCase));
+            if (brsS2ThruDegArg != null && double.TryParse(brsS2ThruDegArg.Substring("--brss2thrudeg=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsS2ThruDeg))
+            {
+                Settings.BlackrockSwTealS2ThruDeg = brsS2ThruDeg;
+                Console.WriteLine($"BRSS2THRUDEG={brsS2ThruDeg} — S2 opener move-thru rotation off the hatchery line");
+            }
+            // --brsw5hug (owner spec 2026-12-04 13:16): W5 hugs the hatchery
+            // for S1's walk burst even with the morph egg kept.
+            if (args.Any(a => string.Equals(a, "--brsw5hug", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealW5Hug = true;
+                Console.WriteLine("BRSW5HUG ENABLED — W5 hatchery hug forced alongside the morph (egg kept)");
+            }
+            // --brss3t2 (owner spec 2026-12-04 10:31): S3 as the T2
+            // challenger — W-SW of the egg, far walk, burst move to TB.
+            if (args.Any(a => string.Equals(a, "--brss3t2", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealS3T2 = true;
+                Console.WriteLine("BRSS3T2 ENABLED — S3 W-SW of the egg + far walk + burst to TB");
+            }
+            var brsS3T2PArg = args.FirstOrDefault(a => a.StartsWith("--brss3t2p=", StringComparison.OrdinalIgnoreCase));
+            if (brsS3T2PArg != null)
+            {
+                var s3pParts = brsS3T2PArg.Substring("--brss3t2p=".Length).Split(',');
+                if (s3pParts.Length == 2
+                    && float.TryParse(s3pParts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s3pX)
+                    && float.TryParse(s3pParts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s3pY))
+                {
+                    Settings.BlackrockSwTealS3T2X = s3pX;
+                    Settings.BlackrockSwTealS3T2Y = s3pY;
+                    Console.WriteLine($"BRSS3T2P — S3 move point ({s3pX},{s3pY})");
+                }
+            }
+            var brsS1EggGateArg = args.FirstOrDefault(a => a.StartsWith("--brss1egggate=", StringComparison.OrdinalIgnoreCase));
+            if (brsS1EggGateArg != null && double.TryParse(brsS1EggGateArg.Substring("--brss1egggate=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsS1EggGateVal) && brsS1EggGateVal > 0)
+            {
+                Settings.BlackrockSwTealS1EggGate = brsS1EggGateVal;
+                Console.WriteLine($"BRSS1EGGGATE — S1 SMART gate {brsS1EggGateVal} from SA center");
+            }
+            var brsS3T2WalkArg = args.FirstOrDefault(a => a.StartsWith("--brss3t2walk=", StringComparison.OrdinalIgnoreCase));
+            if (brsS3T2WalkArg != null && int.TryParse(brsS3T2WalkArg.Split('=')[1], out var brsS3T2WalkVal))
+            {
+                Settings.BlackrockSwTealS3T2WalkFrame = brsS3T2WalkVal;
+                Console.WriteLine($"BRSS3T2WALK — S3 far walk takes over at f{brsS3T2WalkVal}");
+            }
+            var brsS3T2BurstArg = args.FirstOrDefault(a => a.StartsWith("--brss3t2burst=", StringComparison.OrdinalIgnoreCase));
+            if (brsS3T2BurstArg != null && int.TryParse(brsS3T2BurstArg.Split('=')[1], out var brsS3T2BurstVal))
+            {
+                Settings.BlackrockSwTealS3T2BurstFrame = brsS3T2BurstVal;
+                Console.WriteLine($"BRSS3T2BURST — S3 burst MOVE to TB at f{brsS3T2BurstVal}");
+            }
+            // --brst3walk (owner spec 2026-12-03 15:52): T3 mineral-walks
+            // to TA at f0 instead of hugging the hatchery; the TA move-thru
+            // rides --brst3move.
+            if (args.Any(a => string.Equals(a, "--brst3walk", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealT3Walk = true;
+                Console.WriteLine("BRST3WALK ENABLED — T3 f0 mineral walk to TA, move-thru on --brst3move");
+            }
+            // --brsw5burst=N (owner spec 2026-12-03 04:53): frame W5's
+            // M42-E12 walk becomes the collision-enabled burst MOVE to BB.
+            var brsW5BurstArg = args.FirstOrDefault(a => a.StartsWith("--brsw5burst=", StringComparison.OrdinalIgnoreCase));
+            if (brsW5BurstArg != null && int.TryParse(brsW5BurstArg.Substring("--brsw5burst=".Length), out var brsW5Burst) && brsW5Burst >= 0)
+            {
+                Settings.BlackrockSwTealW5BurstFrame = brsW5Burst;
+                Console.WriteLine($"BRSW5BURST SET — W5 far-walk burst-to-BB frame {brsW5Burst}");
+            }
+            // --brsw5park=N (owner report 2026-12-05 21:56): frame W5's
+            // hatchery hug becomes the SA park (was T3MoveFrame — the
+            // champion --brst3move=3 killed the hug at f3).
+            var brsW5ParkArg = args.FirstOrDefault(a => a.StartsWith("--brsw5park=", StringComparison.OrdinalIgnoreCase));
+            if (brsW5ParkArg != null && int.TryParse(brsW5ParkArg.Substring("--brsw5park=".Length), out var brsW5Park) && brsW5Park >= 0)
+            {
+                Settings.BlackrockSwTealW5ParkFrame = brsW5Park;
+                Console.WriteLine($"BRSW5PARK SET — W5 hug-to-SA-park frame {brsW5Park}");
+            }
+            // --brsw7park=N (owner spec 2026-12-03 04:53): frame W7's SA
+            // transit walk becomes the MOVE park on SA's center.
+            var brsW7ParkArg = args.FirstOrDefault(a => a.StartsWith("--brsw7park=", StringComparison.OrdinalIgnoreCase));
+            if (brsW7ParkArg != null && int.TryParse(brsW7ParkArg.Substring("--brsw7park=".Length), out var brsW7Park) && brsW7Park >= 0)
+            {
+                Settings.BlackrockSwTealW7ParkFrame = brsW7Park;
+                Console.WriteLine($"BRSW7PARK SET — W7 SA park frame {brsW7Park}");
+            }
+            // --brsw5race=N (owner spec 2026-12-05 22:08): frame W5's
+            // hug releases — MOVE to the race test point instead of
+            // the SA park + partner loop.
+            var brsW5RaceArg = args.FirstOrDefault(a => a.StartsWith("--brsw5race=", StringComparison.OrdinalIgnoreCase));
+            if (brsW5RaceArg != null && int.TryParse(brsW5RaceArg.Substring("--brsw5race=".Length), out var brsW5Race) && brsW5Race >= 0)
+            {
+                Settings.BlackrockSwTealW5RaceFrame = brsW5Race;
+                Console.WriteLine($"BRSW5RACE SET — W5 hug release/race frame {brsW5Race}");
+            }
+            // --brsw5stage=X,Y: W5 race-leg staging point (default
+            // (14.5,13.0) — clear ground south of the SW corner).
+            var brsW5StageArg = args.FirstOrDefault(a => a.StartsWith("--brsw5stage=", StringComparison.OrdinalIgnoreCase));
+            if (brsW5StageArg != null)
+            {
+                var stageParts = brsW5StageArg.Substring("--brsw5stage=".Length).Split(',');
+                if (stageParts.Length >= 2
+                    && double.TryParse(stageParts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var stageX)
+                    && double.TryParse(stageParts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var stageY))
+                {
+                    Settings.BlackrockSwTealW5StageX = stageX;
+                    Settings.BlackrockSwTealW5StageY = stageY;
+                    Console.WriteLine($"BRSW5STAGE SET - W5 race staging point ({stageX},{stageY})");
+                }
+            }
+            // --brsw5hugx/--brsw5hugy (owner spec 2026-12-05 22:08): W5's
+            // hug target offset from the hatchery center (default 0,0).
+            var brsW5HugXArg = args.FirstOrDefault(a => a.StartsWith("--brsw5hugx=", StringComparison.OrdinalIgnoreCase));
+            if (brsW5HugXArg != null && float.TryParse(brsW5HugXArg.Substring("--brsw5hugx=".Length), out var brsW5HugX))
+                Settings.BlackrockSwTealW5HugX = brsW5HugX;
+            var brsW5HugYArg = args.FirstOrDefault(a => a.StartsWith("--brsw5hugy=", StringComparison.OrdinalIgnoreCase));
+            if (brsW5HugYArg != null && float.TryParse(brsW5HugYArg.Substring("--brsw5hugy=".Length), out var brsW5HugY))
+                Settings.BlackrockSwTealW5HugY = brsW5HugY;
+            // --brs7race=N (same spec): frame W7's hug releases — MOVE
+            // to the race test point instead of the SA park + partner.
+            var brsB7RaceArg = args.FirstOrDefault(a => a.StartsWith("--brs7race=", StringComparison.OrdinalIgnoreCase));
+            if (brsB7RaceArg != null && int.TryParse(brsB7RaceArg.Substring("--brs7race=".Length), out var brsB7Race) && brsB7Race >= 0)
+            {
+                Settings.BlackrockSwTealB7RaceFrame = brsB7Race;
+                Console.WriteLine($"BRSB7RACE SET — W7 hug release/race frame {brsB7Race}");
+            }
+            // --brsb1bb (owner spec 2026-12-04 21:34): B1 (W8) BB champion
+            // book — f0 walk to --brsb1walk, burst MOVE to BB at --brsb1burst.
+            if (args.Any(a => string.Equals(a, "--brsb1bb", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealB1Bb = true;
+                Console.WriteLine("BRSB1BB ENABLED — B1 (W8) BB champion book");
+            }
+            // --brsb1walk=LABEL: B1's f0 mineral-walk target (default SA).
+            var brsB1WalkArg = args.FirstOrDefault(a => a.StartsWith("--brsb1walk=", StringComparison.OrdinalIgnoreCase));
+            if (brsB1WalkArg != null)
+            {
+                Settings.BlackrockSwTealB1WalkMineral = brsB1WalkArg.Substring("--brsb1walk=".Length).Trim().ToUpperInvariant();
+                Console.WriteLine($"BRSB1WALK SET — B1 f0 mineral walk to {Settings.BlackrockSwTealB1WalkMineral}");
+            }
+            // --brsb1burst=N: frame B1's walk becomes the burst MOVE to BB center.
+            var brsB1BurstArg = args.FirstOrDefault(a => a.StartsWith("--brsb1burst=", StringComparison.OrdinalIgnoreCase));
+            if (brsB1BurstArg != null && int.TryParse(brsB1BurstArg.Substring("--brsb1burst=".Length), out var brsB1Burst) && brsB1Burst >= 0)
+            {
+                Settings.BlackrockSwTealB1BurstFrame = brsB1Burst;
+            }
+            // --brsb2hugy=N: offset B2's hatchery-hug move target N units
+            // north of the hatchery center (owner 2026-12-05 09:40 "Change
+            // B2 to 2u North").
+            var brsB2HugYArg = args.FirstOrDefault(a => a.StartsWith("--brsb2hugy=", StringComparison.OrdinalIgnoreCase));
+            if (brsB2HugYArg != null && float.TryParse(brsB2HugYArg.Substring("--brsb2hugy=".Length), out var brsB2HugY))
+                Settings.BlackrockSwTealB2HugY = brsB2HugY;
+            var brsB2HugXArg = args.FirstOrDefault(a => a.StartsWith("--brsb2hugx=", StringComparison.OrdinalIgnoreCase));
+            if (brsB2HugXArg != null && float.TryParse(brsB2HugXArg.Substring("--brsb2hugx=".Length), out var brsB2HugX))
+                Settings.BlackrockSwTealB2HugX = brsB2HugX;
+            // --brsb2race (owner spec 2026-12-05 10:22 "For both 5-S3 and
+            // 7-B2 we want a race for the best B2 Champion"): after each
+            // worker's own bump frame, both MOVE to the common test point
+            // 1u E / 0.75u N of BB center; arrival telemetry decides B2.
+            if (args.Any(a => string.Equals(a, "--brsb2race", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealB2Race = true;
+                Console.WriteLine("BRSB2RACE ENABLED - W5/W7 race to the BB test point after their bump frames");
+            }
+            // --brsw7sa: keep W7's 13T4 SA-partner book instead of the squad.
+            if (args.Any(a => string.Equals(a, "--brsw7sa", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealW7SaPartner = true;
+                Console.WriteLine("BRSW7SA ENABLED - W7 keeps its 13T4 SA-partner book");
+            }
+            // --brslabeltest: display-only seat-label swap (see Settings).
+            if (args.Any(a => string.Equals(a, "--brslabeltest", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealLabelTest = true;
+                Console.WriteLine("BRSLABELTEST ENABLED - W4=B2 W5=S1 W7=B1 W8=S3 display only");
+            }
+            // --brsw7bump=N: W7's release frame from the hug to the race move.
+            var brsW7BumpArg = args.FirstOrDefault(a => a.StartsWith("--brsw7bump=", StringComparison.OrdinalIgnoreCase));
+            if (brsW7BumpArg != null && int.TryParse(brsW7BumpArg.Substring("--brsw7bump=".Length), out var brsW7Bump) && brsW7Bump >= 0)
+                Settings.BlackrockSwTealW7BumpFrame = brsW7Bump;
+            // --brsfarprobe: one-shot diagnostic for the far-walk mineral
+            // gate — dump neutral mineral counts + nearest to the label pos.
+            if (args.Any(a => string.Equals(a, "--brsfarprobe", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealFarProbe = true;
+                Console.WriteLine("BRSFARPROBE ENABLED - far-walk mineral gate diagnostic");
+            }
+            // --brsgatherhf=N (owner spec 2026-12-01 18:09): harvest-frame
+            // count that fires a loop gather as a mineral walk when the
+            // partner is about to flip.
+            var brsGatherHfArg = args.FirstOrDefault(a => a.StartsWith("--brsgatherhf=", StringComparison.OrdinalIgnoreCase));
+            if (brsGatherHfArg != null && int.TryParse(brsGatherHfArg.Substring("--brsgatherhf=".Length), out var brsGatherHf) && brsGatherHf >= 0)
+            {
+                Settings.BlackrockSwTealGatherHarvestFrames = brsGatherHf;
+                Console.WriteLine($"BRSGATHERHF ENABLED — loop gather partner-hf trigger {brsGatherHf}");
+            }
+            // --brssuicide=N (2026-12-01 08:11): override the f200 suicide
+            // contract for long-window verification runs.
+            var brsSuicideArg = args.FirstOrDefault(a => a.StartsWith("--brssuicide=", StringComparison.OrdinalIgnoreCase));
+            if (brsSuicideArg != null && int.TryParse(brsSuicideArg.Substring("--brssuicide=".Length), out var brsSuicide) && brsSuicide > 0)
+            {
+                Settings.BlackrockSwTealSuicideFrame = brsSuicide;
+                Console.WriteLine($"BRSSUICIDE ENABLED — suicide frame {brsSuicide}");
+            }
+            var brsTbThruArg = args.FirstOrDefault(a => a.StartsWith("--brstbthru=", StringComparison.OrdinalIgnoreCase));
+            if (brsTbThruArg != null && double.TryParse(brsTbThruArg.Substring("--brstbthru=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsTbThru) && brsTbThru >= 0)
+            {
+                Settings.BlackrockSwTealTbThruDepth = brsTbThru;
+                Console.WriteLine($"BRSTBTHRU ENABLED — TB move-thru depth {brsTbThru}");
+            }
+            var brsTbThruFrameArg = args.FirstOrDefault(a => a.StartsWith("--brstbthruframe=", StringComparison.OrdinalIgnoreCase));
+            if (brsTbThruFrameArg != null && int.TryParse(brsTbThruFrameArg.Substring("--brstbthruframe=".Length), out var brsTbThruFrame) && brsTbThruFrame >= 0)
+            {
+                Settings.BlackrockSwTealTbThruFrame = brsTbThruFrame;
+                Console.WriteLine($"BRSTBTHRUFRAME ENABLED — TB move-thru frame {brsTbThruFrame}");
+            }
+            // --brstbthruang=DEG (owner go-ahead 2026-11-30 22:55): second-
+            // approach angle sweep for the TB move-thru probe.
+            var brsTbThruAngArg = args.FirstOrDefault(a => a.StartsWith("--brstbthruang=", StringComparison.OrdinalIgnoreCase));
+            if (brsTbThruAngArg != null && int.TryParse(brsTbThruAngArg.Substring("--brstbthruang=".Length), out var brsTbThruAng))
+            {
+                Settings.BlackrockSwTealTbThruDeg = brsTbThruAng;
+                Console.WriteLine($"BRSTBTHRUANG ENABLED — TB move-thru angle {brsTbThruAng}deg");
+            }
+            // --brsathru=D / --brsathruang=DEG / --brsathruframe=N (owner go
+            // 2026-11-30 23:23 "go for TA"): TA second-approach probe knobs.
+            var brsTaThruArg = args.FirstOrDefault(a => a.StartsWith("--brsathru=", StringComparison.OrdinalIgnoreCase));
+            if (brsTaThruArg != null && double.TryParse(brsTaThruArg.Substring("--brsathru=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var brsTaThru) && brsTaThru >= 0)
+            {
+                Settings.BlackrockSwTealTaThruDepth = brsTaThru;
+                Console.WriteLine($"BRSATHRU ENABLED — TA move-thru depth {brsTaThru}");
+            }
+            var brsTaThruAngArg = args.FirstOrDefault(a => a.StartsWith("--brsathruang=", StringComparison.OrdinalIgnoreCase));
+            if (brsTaThruAngArg != null && int.TryParse(brsTaThruAngArg.Substring("--brsathruang=".Length), out var brsTaThruAng))
+            {
+                Settings.BlackrockSwTealTaThruDeg = brsTaThruAng;
+                Console.WriteLine($"BRSATHRUANG ENABLED — TA move-thru angle {brsTaThruAng}deg");
+            }
+            var brsTaThruFrameArg = args.FirstOrDefault(a => a.StartsWith("--brsathruframe=", StringComparison.OrdinalIgnoreCase));
+            if (brsTaThruFrameArg != null && int.TryParse(brsTaThruFrameArg.Substring("--brsathruframe=".Length), out var brsTaThruFrame) && brsTaThruFrame >= 0)
+            {
+                Settings.BlackrockSwTealTaThruFrame = brsTaThruFrame;
+                Console.WriteLine($"BRSATHRUFRAME ENABLED — TA move-thru frame {brsTaThruFrame}");
+            }
+            // --brsflip (owner spec 2026-11-30 18:20): append TA/TB flip
+            // legs to W2/W4 — "learn the fastest flip for TA and TB".
+            if (args.Any(a => string.Equals(a, "--brsflip", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealFlip = true;
+                Console.WriteLine("BRSFLIP ENABLED — TA/TB flip legs appended to W2/W4");
+            }
+            // --brsaim=DEG (owner spec 2026-11-30 18:04): round-footprint
+            // approach learning — rotate T1's TA aim off the center line.
+            var brsAimArg = args.FirstOrDefault(a => a.StartsWith("--brsaim=", StringComparison.OrdinalIgnoreCase));
+            if (brsAimArg != null && int.TryParse(brsAimArg.Substring("--brsaim=".Length), out var brsAimDeg))
+            {
+                Settings.BlackrockSwTealT1AimDeg = brsAimDeg;
+                Console.WriteLine($"BRSAIM ENABLED — T1 TA aim rotated {brsAimDeg}deg off the center line");
             }
 
             // --smsweep (owner spec 2026-10-29 08:39): SM-harvest-point angular
@@ -429,6 +1514,74 @@ namespace BabySharkBot
                 Settings.StepBreakWindowOverride = parsedStepWindow;
                 Console.WriteLine($"STEP WINDOW OVERRIDE — Debugger.Break() window extended to f{parsedStepWindow}");
             }
+            // --t2ret=N / --t2ext=U (owner spec 2026-11-22 11:04): T1 first-return
+            // sweep — non-queued SMART Return at absolute frame N, JIT move-thru
+            // extended U units toward the hatchery.
+            var t2RetArg = args.FirstOrDefault(a => a.StartsWith("--t2ret=", StringComparison.OrdinalIgnoreCase));
+            if (t2RetArg != null && int.TryParse(t2RetArg.Substring("--t2ret=".Length), out var parsedT2Ret))
+            {
+                Settings.T2ReturnFrame = parsedT2Ret;
+                Console.WriteLine($"T2 RETURN SWEEP — SMART Return frame f{parsedT2Ret} (non-queued)");
+            }
+            var t2ExtArg = args.FirstOrDefault(a => a.StartsWith("--t2ext=", StringComparison.OrdinalIgnoreCase));
+            if (t2ExtArg != null && float.TryParse(t2ExtArg.Substring("--t2ext=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsedT2Ext))
+            {
+                Settings.T2MoveExt = parsedT2Ext;
+                Console.WriteLine($"T2 RETURN SWEEP — move-thru extension {parsedT2Ext:F3}u toward hatchery");
+            }
+            // --t1queued (owner spec 2026-11-22 19:48): T1 queued-return test —
+            // reachable 3.125 straight-line stand point + QUEUED SMART Return.
+            if (args.Any(a => string.Equals(a, "--t1queued", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.T1QueuedReturn = true;
+                Console.WriteLine("T1 QUEUED RETURN — reachable stand point + queued SMART Return");
+            }
+            // --t1stand=U (owner spec 2026-11-22 20:22): stand-radius sweep for
+            // the queued-return point (default 3.125; 2.875 = rim contact).
+            var t1StandArg = args.FirstOrDefault(a => a.StartsWith("--t1stand=", StringComparison.OrdinalIgnoreCase));
+            if (t1StandArg != null && float.TryParse(t1StandArg.Substring("--t1stand=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsedT1Stand))
+            {
+                Settings.T1StandOffset = parsedT1Stand;
+                Console.WriteLine($"T1 STAND SWEEP — queued-return stand radius {parsedT1Stand:F3}");
+            }
+            // --t2line=N (owner spec 2026-11-22 22:04): T2 line test — post-flip
+            // MOVE to a return-circle point + QUEUED SMART Return + QUEUED
+            // SMART TA. 1=JIT bearing, 2=SMH bearing, 3=middle.
+            var t2LineArg = args.FirstOrDefault(a => a.StartsWith("--t2line=", StringComparison.OrdinalIgnoreCase));
+            if (t2LineArg != null && int.TryParse(t2LineArg.Substring("--t2line=".Length), out var parsedT2Line))
+            {
+                Settings.T2LineMode = parsedT2Line;
+                Console.WriteLine($"T2 LINE TEST — mode {parsedT2Line} (1=JIT 2=SMH 3=middle, circle point + queued return + queued TA)");
+            }
+            // --t2retframe=N / --t2linedeep (owner spec 2026-11-22 22:04 pass 2):
+            // non-queued SMART Return at absolute N / deep move-thru point.
+            var t2LineRetArg = args.FirstOrDefault(a => a.StartsWith("--t2retframe=", StringComparison.OrdinalIgnoreCase));
+            if (t2LineRetArg != null && int.TryParse(t2LineRetArg.Substring("--t2retframe=".Length), out var parsedT2LineRet))
+            {
+                Settings.T2LineRetFrame = parsedT2LineRet;
+                Console.WriteLine($"T2 LINE TEST — NON-QUEUED SMART Return at f{parsedT2LineRet}");
+            }
+            if (args.Any(a => string.Equals(a, "--t2linedeep", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.T2LineDeep = true;
+                Console.WriteLine("T2 LINE TEST — deep move-thru point (r-0.528, needs --t2retframe)");
+            }
+            // --t2linerad=U (pass 3): circle-point radius sweep for the queued shape.
+            var t2LineRadArg = args.FirstOrDefault(a => a.StartsWith("--t2linerad=", StringComparison.OrdinalIgnoreCase));
+            if (t2LineRadArg != null && float.TryParse(t2LineRadArg.Substring("--t2linerad=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsedT2LineRad))
+            {
+                Settings.T2LineRadius = parsedT2LineRad;
+                Console.WriteLine($"T2 LINE TEST — circle radius {parsedT2LineRad:F3}");
+            }
+            // --t1walkend=N (owner spec 2026-11-22 23:10): end 2-T1's corridor
+            // mineral walk at absolute frame N instead of 108 — sooner exit =
+            // solid-again collision window with 3-T2 near the deepest overlap.
+            var t1WalkEndArg = args.FirstOrDefault(a => a.StartsWith("--t1walkend=", StringComparison.OrdinalIgnoreCase));
+            if (t1WalkEndArg != null && int.TryParse(t1WalkEndArg.Substring("--t1walkend=".Length), out var parsedT1WalkEnd))
+            {
+                Settings.T1WalkEnd = parsedT1WalkEnd;
+                Console.WriteLine($"T1 WALK EXIT SWEEP — mineral walk ends at f{parsedT1WalkEnd} (default 108)");
+            }
             // --jitlog (owner spec 2026-11-14 14:36): JIT collision tracking,
             // log-only — flip ETAs, outbound ETAs vs occupancy, predicted
             // crossing frames.
@@ -495,6 +1648,29 @@ namespace BabySharkBot
             // position/ability dump over relative frames 5-80.
             Settings.T1PositionTrace = args.Any(a => string.Equals(a, "--t1trace", StringComparison.OrdinalIgnoreCase));
 
+            // --wpos (owner spec 2026-11-23 11:06): per-frame position dump for
+            // every labeled worker — leg-speed audit (deceleration detection).
+            Settings.WorkerPositionTrace = args.Any(a => string.Equals(a, "--wpos", StringComparison.OrdinalIgnoreCase));
+
+            // --retlead=N (owner sweep 2026-11-23 12:51 "cobra kai sweep the
+            // leg"): 3-T2's return move-thru pre-issued QUEUED N harvest frames
+            // before the pickup edge. 0 = standard flip-frame move.
+            var retLeadArg = args.FirstOrDefault(a => a.StartsWith("--retlead=", StringComparison.OrdinalIgnoreCase));
+            if (retLeadArg != null && int.TryParse(retLeadArg.Substring("--retlead=".Length), out var retLeadFrames))
+            {
+                Settings.ReturnMoveLeadFrames = retLeadFrames;
+                Console.WriteLine($"RETURN-LEAD ENABLED - 3-T2 return move-thru queued {retLeadFrames} harvest frames before the pickup edge");
+            }
+
+            // --retsmartdelay=M (owner sweep 2026-11-23): 3-T2's return MOVE
+            // alone on the flip frame, SMART Return queued M frames later.
+            var retSmartArg = args.FirstOrDefault(a => a.StartsWith("--retsmartdelay=", StringComparison.OrdinalIgnoreCase));
+            if (retSmartArg != null && int.TryParse(retSmartArg.Substring("--retsmartdelay=".Length), out var retSmartFrames))
+            {
+                Settings.ReturnSmartDelayFrames = retSmartFrames;
+                Console.WriteLine($"RETURN-SMART-DELAY ENABLED - 3-T2 SMART Return queued {retSmartFrames} frames after the flip-frame MOVE");
+            }
+
             // --bumpviz (owner spec 2026-10-26 05:45): persistent per-frame debug
             // geometry for the bump-choreography discussion (both start locations).
             Settings.BumpChoreographyViz = args.Any(a => string.Equals(a, "--bumpviz", StringComparison.OrdinalIgnoreCase));
@@ -554,7 +1730,143 @@ namespace BabySharkBot
                 || string.Equals(arg, "--bumpviz", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(arg, "--hbands", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(arg, "--live", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(arg, "--flip68build", StringComparison.OrdinalIgnoreCase))
+                || string.Equals(arg, "--flip68build", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--flip68nw", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patterna", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternanw", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternjit", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternjitnw", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternjitstay", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternaretinside", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternalead2", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternastand1", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternastand2", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternahalf1", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternahalf2", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternaharvest", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternaharvestfar1", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternaharvestfar2", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternaharvestaim", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternaharvestclosest", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternaharvestwest", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternaharvestwestsmart", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternaburst", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--patternasplit", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--stairstep", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--blackrockswteal", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brswalk=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsmove=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brst2=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brst2t=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brst2walk=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brst2burst=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstbstand=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstbang=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstbsmart=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstbsmart2=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstasmart=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstasmart2=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstasmartflip=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstasmartreturn=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsretdist=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstbsmartflip=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brssuicide=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstbthru=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstbthruframe=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstbthruang=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsathru=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsathruang=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsathruframe=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsflip", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brstbchain", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brstachain", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstachaindepth=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstbchaindepth=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstbface=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstaface=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsfacehf=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsfacedist=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsnodecel", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsgatetol=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brst1walkgate=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsloop", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brst2rotate", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsrotate", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brst3", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brst3move=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brspool", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brspoolclear=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brspoolretd=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brst3gatherdelay=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brspool3", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brst3pooldelay=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brspool3pingather=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brspool340", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brspool388", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brspool388holdfloor=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brspool388pingather=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brspool388pindepth=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brspool388pinearly", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brs13t4keep", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brspool388t1build", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brspool388t3late", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsstaydronefirst", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brst4gas", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brssapindepth=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brspool388stay", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brspool340pinret=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brs13pool", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsw4walk=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsw4farwalk=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsw4samove=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brs13t4", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brs13t4cancel", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brs13t4cancelat=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brs13t4cycle", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsrace", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsracewalk=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsraceburst=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brss2sb", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brss2thrudepth=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brss2thrudeg=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsw5hug", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brss1egg", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brss1eggp=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brss1egggate=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brss3t2", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brss3t2p=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brss3t2walk=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brss3t2burst=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brst4rallyprobe=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstbegg=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstbeggwalk=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstbeggeast=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstbegggate=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brstbeggne", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstbeggned=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brstbeggnep=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brst3walk", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsw5burst=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsw5park=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsw5race=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brs7race=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsw5stage=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsw5hugx=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsw5hugy=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsw7park=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsb1bb", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsb1walk=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsb1burst=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsb2hugy=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsb2hugx=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsb2race", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsw7sa", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brslabeltest", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsfarprobe", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsw7bump=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brs13morph", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsgatherhf=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsaim=", StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
@@ -569,6 +1881,9 @@ namespace BabySharkBot
                 || arg.StartsWith("--t1angle=", StringComparison.OrdinalIgnoreCase)
                 || arg.StartsWith("--meetframe=", StringComparison.OrdinalIgnoreCase)
                 || arg.StartsWith("--smrthru=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--s3burst=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--s3walkba", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--s3smarttol=", StringComparison.OrdinalIgnoreCase)
                 || arg.StartsWith("--suicide-role=", StringComparison.OrdinalIgnoreCase)
                 || arg.StartsWith("--gatelead=", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(arg, "--suicide-200", StringComparison.OrdinalIgnoreCase)
@@ -580,6 +1895,7 @@ namespace BabySharkBot
                 || string.Equals(arg, "--patternd", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(arg, "--nocolavoid", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(arg, "--t1trace", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--wpos", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(arg, "--naturaltest", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(arg, "--smsweep", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(arg, "--smstage", StringComparison.OrdinalIgnoreCase)
@@ -598,7 +1914,18 @@ namespace BabySharkBot
                 || arg.StartsWith("--f0y1via=", StringComparison.OrdinalIgnoreCase)
                 || arg.StartsWith("--smminerals=", StringComparison.OrdinalIgnoreCase)
                 || arg.StartsWith("--smradius=", StringComparison.OrdinalIgnoreCase)
-                || arg.StartsWith("--smbearing=", StringComparison.OrdinalIgnoreCase);
+                || arg.StartsWith("--smbearing=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--t2ret=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--t2ext=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--t1queued", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--t1stand=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--t2line=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--t2retframe=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--t2linedeep", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--t2linerad=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--t1walkend=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--retlead=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--retsmartdelay=", StringComparison.OrdinalIgnoreCase);
         }
 
         private static string SanitizeMapNameForFilename(string map)

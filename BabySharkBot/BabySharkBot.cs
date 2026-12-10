@@ -95,7 +95,53 @@ namespace BabySharkBot
             // observation build — production schedule only, zero worker
             // commands (the command sources are gated on
             // Settings.NaturalObservationMode inside the managers).
-            buildManager.SetBuild(Settings.Flip68BuildMode
+            buildManager.SetBuild(Settings.BlackrockSwTealBuildMode
+                ? new BabySharkBot.Builds.BlackrockSwTealBuild(_defaultBot)
+                : Settings.StairStepBuildMode
+                ? new BabySharkBot.Builds.MagannathaSeStairStepBuild(_defaultBot)
+                : Settings.PatternAHarvestWestSmartBuildMode
+                ? new BabySharkBot.Builds.MagannathaSePatternAHarvestWestSmartBuild(_defaultBot)
+                : Settings.PatternAHarvestWestBuildMode
+                ? new BabySharkBot.Builds.MagannathaSePatternAHarvestWestBuild(_defaultBot)
+                : Settings.PatternAHarvestClosestBuildMode
+                ? new BabySharkBot.Builds.MagannathaSePatternAHarvestClosestBuild(_defaultBot)
+                : Settings.PatternAHarvestAimBuildMode
+                ? new BabySharkBot.Builds.MagannathaSePatternAHarvestAimBuild(_defaultBot)
+                : Settings.PatternAHarvestFar2BuildMode
+                ? new BabySharkBot.Builds.MagannathaSePatternAHarvestFar2Build(_defaultBot)
+                : Settings.PatternAHarvestFar1BuildMode
+                ? new BabySharkBot.Builds.MagannathaSePatternAHarvestFar1Build(_defaultBot)
+                : Settings.PatternAHarvestThruBuildMode
+                ? new BabySharkBot.Builds.MagannathaSePatternAHarvestThruBuild(_defaultBot)
+                : Settings.PatternARetHalf2BuildMode
+                ? new BabySharkBot.Builds.MagannathaSePatternARetHalf2Build(_defaultBot)
+                : Settings.PatternARetHalf1BuildMode
+                ? new BabySharkBot.Builds.MagannathaSePatternARetHalf1Build(_defaultBot)
+                : Settings.PatternARetStand2BuildMode
+                ? new BabySharkBot.Builds.MagannathaSePatternARetStand2Build(_defaultBot)
+                : Settings.PatternARetStand1BuildMode
+                ? new BabySharkBot.Builds.MagannathaSePatternARetStand1Build(_defaultBot)
+                : Settings.PatternARetLead2BuildMode
+                ? new BabySharkBot.Builds.MagannathaSePatternARetLead2Build(_defaultBot)
+                : Settings.PatternARetInsideBuildMode
+                ? new BabySharkBot.Builds.MagannathaSePatternARetInsideBuild(_defaultBot)
+                : Settings.PatternJitNwBuildMode
+                ? new BabySharkBot.Builds.MagannathaNwPatternJitBuild(_defaultBot)
+                : Settings.PatternJitStayBuildMode
+                ? new BabySharkBot.Builds.MagannathaSePatternJitStayBuild(_defaultBot)
+                : Settings.PatternJitBuildMode
+                ? new BabySharkBot.Builds.MagannathaSePatternJitBuild(_defaultBot)
+                : Settings.PatternANwBuildMode
+                ? new BabySharkBot.Builds.MagannathaNwPatternABuild(_defaultBot)
+                : Settings.PatternABurstBuildMode
+                ? new BabySharkBot.Builds.MagannathaSePatternABurstBuild(_defaultBot)
+                : Settings.PatternASplitBuildMode
+                ? new BabySharkBot.Builds.MagannathaSePatternASplitBuild(_defaultBot)
+                : Settings.PatternABuildMode
+                ? new BabySharkBot.Builds.MagannathaSePatternABuild(_defaultBot)
+                : Settings.Flip68NwBuildMode
+                ? new BabySharkBot.Builds.MagannathaNwFlip68Build(_defaultBot)
+                : Settings.Flip68BuildMode
                 ? new BabySharkBot.Builds.MagannathaSeFlip68Build(_defaultBot)
                 : Settings.NaturalObservationMode
                 ? new BabySharkBot.Builds.NaturalObservationBuild(_defaultBot)
@@ -108,7 +154,7 @@ namespace BabySharkBot
                             : Settings.UseTwelvePoolBuild
                                 ? new BabySharkBot.Builds.TwelvePoolBuild(_defaultBot)
                                 : new BabySharkBot.Builds.BuildIne(_defaultBot, _extractorTrickService));
-            Console.WriteLine($"BabySharkAI: active opening build = {(Settings.Flip68BuildMode ? "MagannathaSeFlip68 (build owns all 12 worker books)" : Settings.NaturalObservationMode ? "NaturalObservation (passive, production schedule only)" : Settings.SmHandoffMode ? "SmHandoff (handoff service owns all worker commands)" : Settings.SmStageMode ? "SmStage (stage service owns all worker commands)" : Settings.SmSweepMode ? "SmSweep (sweep service owns all worker commands)" : Settings.UseTwelvePoolBuild ? "TwelvePoolBuild (12 pool, race to 200)" : "BuildIne (mining test)")}");
+            Console.WriteLine($"BabySharkAI: active opening build = {(Settings.BlackrockSwTealBuildMode ? "BlackrockSwTeal (SW Teal measurement test: W1 MW->BA, W2 MW->BB then f6->TA, W3 pin E1/N1, W4-W12 parked, suicide f24)" : Settings.StairStepBuildMode ? "MagannathaSeStairStep (11 parked, 6-S2 mines SB/BB/BA/YB x 3 stopped steps)" : Settings.PatternAHarvestWestSmartBuildMode ? "MagannathaSePatternAHarvestWestSmart (east-column POINT-SMART at the west-vertex stand, return recalculated)" : Settings.PatternAHarvestWestBuildMode ? "MagannathaSePatternAHarvestWest (east-column aim due west at the west vertex)" : Settings.PatternAHarvestClosestBuildMode ? "MagannathaSePatternAHarvestClosest (harvest move-thru aimed down the mineral->hatchery ray)" : Settings.PatternAHarvestAimBuildMode ? "MagannathaSePatternAHarvestAim (harvest move-thru + drift steering: SB 0.2 SW aim, TA/TB 0.15 E aim)" : Settings.PatternAHarvestFar2BuildMode ? "MagannathaSePatternAHarvestFar2 (harvest move-thru point 1.25)" : Settings.PatternAHarvestFar1BuildMode ? "MagannathaSePatternAHarvestFar1 (harvest move-thru point 1.15)" : Settings.PatternAHarvestThruBuildMode ? "MagannathaSePatternAHarvestThru (harvest move-thru point 1.05)" : Settings.PatternARetHalf2BuildMode ? "MagannathaSePatternARetHalf2 (return point 2.9625, lead-2)" : Settings.PatternARetHalf1BuildMode ? "MagannathaSePatternARetHalf1 (return point 2.9625, lead-1)" : Settings.PatternARetStand2BuildMode ? "MagannathaSePatternARetStand2 (return point 3.125 stand, lead-2)" : Settings.PatternARetStand1BuildMode ? "MagannathaSePatternARetStand1 (return point 3.125 stand, lead-1)" : Settings.PatternARetLead2BuildMode ? "MagannathaSePatternARetLead2 (SMART return onset-2)" : Settings.PatternARetInsideBuildMode ? "MagannathaSePatternARetInside (return move-thru point inside hatchery)" : Settings.PatternJitNwBuildMode ? "MagannathaNwPatternJit (NW JIT A/B alternation copy)" : Settings.PatternJitStayBuildMode ? "MagannathaSePatternJitStay (JIT f166 copy, all stay on own minerals)" : Settings.PatternJitBuildMode ? "MagannathaSePatternJit (JIT A/B alternation copy of flip68)" : Settings.PatternANwBuildMode ? "MagannathaNwPatternA (NW Pattern A copy of flip68)" : Settings.PatternABurstBuildMode ? "MagannathaSePatternABurst (Pattern A + role-3 burst swap, pool at 200, no suicide)" : Settings.PatternASplitBuildMode ? "MagannathaSePatternASplit (split formation: inside six straight to nearest mineral, W3->SA second, yellow wing rotates W10 bumper/W11 YA first miner)" : Settings.PatternABuildMode ? "MagannathaSePatternA (Pattern A copy of flip68)" : Settings.Flip68NwBuildMode ? "MagannathaNwFlip68 (NW copy of flip68)" : Settings.Flip68BuildMode ? "MagannathaSeFlip68 (build owns all 12 worker books)" : Settings.NaturalObservationMode ? "NaturalObservation (passive, production schedule only)" : Settings.SmHandoffMode ? "SmHandoff (handoff service owns all worker commands)" : Settings.SmStageMode ? "SmStage (stage service owns all worker commands)" : Settings.SmSweepMode ? "SmSweep (sweep service owns all worker commands)" : Settings.UseTwelvePoolBuild ? "TwelvePoolBuild (12 pool, race to 200)" : "BuildIne (mining test)")}");
             Managers.Add(buildManager);
 
             // Scouting consumes the observation prepared by the first manager.

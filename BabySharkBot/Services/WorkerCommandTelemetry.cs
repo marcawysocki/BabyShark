@@ -153,6 +153,19 @@ namespace BabySharkBot.Services
                     }
                 }
 
+                // --wpos (owner spec 2026-11-23 11:06): per-frame dump for
+                // every self worker, whole run — leg-speed audit for the
+                // move-thru + latest-SMART maximization. Telemetry only.
+                // The book-execution path has empty worker Labels, so the
+                // tag is authoritative and labels are joined later from the
+                // [FLIP68] booking lines.
+                if (Settings.WorkerPositionTrace)
+                {
+                    var wposCarrying = rawWorker.BuffIds != null
+                        && rawWorker.BuffIds.Any(b => b == 271 || b == 272);
+                    Console.WriteLine($"[WPOS] frame={frame} tag={worker.UnitTag} pos=({rawWorker.Pos.X:F3},{rawWorker.Pos.Y:F3}) ability={currentAbility} carrying={wposCarrying}");
+                }
+
                 var hasLast = history.Count > 0;
                 var last = hasLast ? history[history.Count - 1] : 0;
                 if (hasLast && last == currentAbility)

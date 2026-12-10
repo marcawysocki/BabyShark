@@ -123,6 +123,20 @@ namespace BabySharkBot.Managers
         public bool HasActiveHarvester(ulong mineralTag) =>
             _minerals.TryGetValue(mineralTag, out var mineral) && mineral.ActiveHarvesterTag != 0;
 
+        /// <summary>Active harvester's tag for a mineral, or 0 when the mineral is free.
+        /// Added 2026-11-29 (owner 08:03) for the predictive cross gate: an approaching
+        /// worker asks whether its mineral-share partner is the one on the mineral.</summary>
+        public ulong GetActiveHarvesterTag(ulong mineralTag) =>
+            _minerals.TryGetValue(mineralTag, out var mineral) ? mineral.ActiveHarvesterTag : 0;
+
+        /// <summary>Frame of the mineral's last measured 1183->1184 flip, or -1 when
+        /// no cycle has been measured. Added 2026-11-29 (owner 10:22 pin&amp;burst): the
+        /// pin's post-flip hold anchors to the flip itself, so a pinner arriving at an
+        /// already-free mineral pays no hold while one that caught the flip holds
+        /// through the flip+8 return-move manifest.</summary>
+        public int GetLastCycleEndFrame(ulong mineralTag) =>
+            _minerals.TryGetValue(mineralTag, out var mineral) ? mineral.LastCycleEndFrame : -1;
+
         public bool IsActiveHarvester(ulong workerTag) =>
             _workers.TryGetValue(workerTag, out var worker) && worker.IsActiveHarvester;
 

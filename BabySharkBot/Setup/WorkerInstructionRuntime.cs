@@ -357,6 +357,26 @@ namespace BabySharkBot.Setup
         SmrThruPoint,
         SmrPoint,
         SmrArrivalGate,
+        // LiteralArrivalGate (owner spec 2026-11-29 19:58, S3's burst-east
+        // facing leg): the SmrArrivalGate loop shape with the row's
+        // LiteralX/LiteralY as the target instead of a mineral's SMR — null
+        // while the carrying worker is more than one frame's travel from the
+        // literal aim, so the InvertGate jump keeps re-issuing the facing
+        // move until it manifests out of the gather wind-down (a single
+        // flip-edge issue gets eaten — the 2026-11-23 12:51 lesson); same
+        // per-trip re-arm and 60-frame fail-open as SmrArrivalGate.
+        LiteralArrivalGate,
+        // PinBurstPartnerLive (owner spec 2026-11-29 19:58 + the 20:19
+        // diagram: "S1 should be a little West"): the pinner's press target
+        // = the CrossPartnerTag partner's LIVE position plus the row's
+        // literal DELTA (LiteralX = the west bias, not an absolute point).
+        // A live target keeps the press order un-completable (the aim stays
+        // inside the partner's body), so the stack survives the gather
+        // wind-down and the manifest explodes; a fixed offset point is
+        // reachable, lets the pinner settle, and separation drifts the pair
+        // apart before the manifest (pjitstay47: 0.74u apart at the
+        // manifest — no burst).
+        PinBurstPartnerLive,
         // ── Stay-mineral harness generalization (owner spec 2026-11-06 08:17:
         // "Every worker that is moving needs a move thru point or they
         // decelerate") — the T1/Y1 thru-point choreography generalized to ANY
@@ -425,6 +445,26 @@ namespace BabySharkBot.Setup
         // S2 can never park Y3 with cargo.
         BumpS2LaneIntercept,
         BumpS2WalkStartedGate,
+        // owner spec 2026-11-20 06:15 (JIT first-return stop bump): the
+        // team's role-1 worker's LIVE position, resolved for a role-3
+        // worker (T3->T1, S3->S1, B3->B1, Y3->Y1 — role string trailing
+        // "3" -> "1"). Role 3 parks at role 1's A-mineral stand; the frame
+        // role 1's first A pickup edge fires (its move-to-hatchery frame)
+        // role 3 Moves onto role 1's live position — the stop bump — and
+        // SMARTs the A mineral the next frame.
+        JitBumpRole1Live,
+        // WorkerCrossOutGate (owner spec 2026-11-27 21:19, S1/S2 + S2/T2
+        // return crossings): InvertGate-jump gate on the row directly below
+        // an outbound SMART mineral walk. The worker walks OUT to the
+        // TargetId mineral (phasing through traffic) while the
+        // CrossPartnerTag partner walks IN to the hatchery; resolves to the
+        // worker's own position once they have crossed — worker closer to
+        // the mineral than the partner is AND partner closer to the
+        // hatchery than the worker is. Null while either leg holds so the
+        // jump keeps the mineral walk live until they are through each
+        // other. No fail-open: both comparisons flip by arrival at the
+        // latest.
+        WorkerCrossOutGate,
         // NOTE (owner spec 2026-11-08 17:13, busy-mineral wait zones): the
         // wait-zone divert is implemented as a resolver redirect inside
         // BabySharkMiningManager (SmhThruPoint returns the wait-zone point and
@@ -449,6 +489,32 @@ namespace BabySharkBot.Setup
         public bool RequireResources { get; set; }
         public float PositionTolerance { get; set; } = 0.25f;
         public bool Queue { get; set; }
+        // Cargo veto (owner spec 2026-12-03 20:30 egg-burst return leg): the
+        // row's position gate may not pass while the worker carries minerals.
+        // The 13-T4 egg-burst move's gate point sits on the INBOUND return
+        // path, so without the veto it fires the frame the distance-return
+        // arms it — mid-deposit — and interrupts the return (brs_tbegg_d07:
+        // the burst + thru moves fired at f113 into [1184,1183]).
+        public bool RequireNoCargo { get; set; }
+        // Cargo-require mirror (measured 2026-12-08, brs_pool388c): a Return
+        // row whose position gate sits inside the hatchery-return corridor
+        // (tol ~1u) passes EARLY while the worker walks the corridor EMPTY
+        // (T1's flip-3 return fired at f208 on the set-2->set-3 chain walk,
+        // 60 frames before the flip: the no-op SMART consumed the row, the
+        // pin move queued bare, and the pin never happened). RequireCargo
+        // holds the row whenever the worker is NOT carrying, so the return
+        // can only fire on the outbound carrying leg.
+        public bool RequireCargo { get; set; }
+        // Egg-burst return leg (owner spec 2026-12-03 20:30): when set (not
+        // NaN) the position gate measures distance to THIS point instead of
+        // the row's command target. The burst move targets 0.7u past the
+        // 13-T4 egg but must FIRE while the transparent mineral walker is
+        // within kick range of the egg — the walk passes through solid
+        // units untouched (e0.7wTA f132: 0.215u, no reaction); only the
+        // MOVE solidifies the worker and the overlap ejects it at full
+        // speed (W3 opener f3 law).
+        public float GatePointX { get; set; } = float.NaN;
+        public float GatePointY { get; set; } = float.NaN;
         public bool NoCondition { get; set; }
         public bool StoreTargetPoint { get; set; }
         public string TargetPointReference { get; set; } = string.Empty;
@@ -508,6 +574,24 @@ namespace BabySharkBot.Setup
         // absolute EARLIEST-EXECUTION floor — the row may not execute before the
         // game reaches the frame, and once past it the row's normal gates govern.
         public int RequireFrame { get; set; } = -1;
+        // Active-harvest-frames gate (owner sweep 2026-11-23 12:51 "cobra kai
+        // sweep the leg"): valid on Wait rows. The row passes once the TargetId
+        // mineral's ACTIVE harvester has accumulated >= this many harvest
+        // frames (45 = the flip). Lets a cycle pre-issue a QUEUED move-thru
+        // N frames before the pickup so the order manifests the instant the
+        // harvest completes instead of after the post-flip stand. Same
+        // cargo-handoff exclusion as RequireMinerals.
+        public int RequireHarvestFrames { get; set; } = -1;
+        // Cycle-end-anchored hold (owner spec 2026-11-29 10:22 pin&burst), valid
+        // on Wait rows: the row passes once the game frame is >= this many
+        // frames after the TargetId mineral's LAST MEASURED 1183->1184 flip
+        // (HarvestFrameTracker.LastCycleEndFrame; -1 = disabled). Anchoring to
+        // the flip rather than to the row before it means a pinner arriving at
+        // an ALREADY-free mineral (last flip long past) pays no hold, while one
+        // that caught the flip holds through the flip+8 return-move manifest
+        // for the burst. Never measured -> passes (no manifest pending). Same
+        // cargo-handoff exclusion as RequireMinerals.
+        public int RequireFramesSinceCycleEnd { get; set; } = -1;
         // Ability override (owner spec 2026-10-22, jitMHFineTune): when >= 0, a
         // Gather row issues this ability id instead of HARVEST_GATHER — the
         // fine-tune Smart rows use it to send SMART (right-click) on the mineral,
@@ -523,6 +607,33 @@ namespace BabySharkBot.Setup
         public ulong GateWorkerTag { get; set; }
         public int GateWorkerAbilityId { get; set; } = -1;
         public int GateWorkerAbilityId2 { get; set; } = -1;
+        // owner spec 2026-11-20 06:15 (JIT first-return stop bump), valid on
+        // Wait rows: the row passes — latched, like the flip gate — the frame
+        // the gate worker (GateWorkerTag) has a PICKUP EDGE (IsCarrying &&
+        // !WasCarrying, the physical flip moment) while standing within 2u
+        // of the row TargetId mineral. Unlike GateWorkerAbilityId (latch on
+        // first show), this catches role 1's first A-mineral pickup even in
+        // JIT where role 1 mined the team's B mineral first — the B pickup
+        // is far from the A mineral and does not latch. No timeout fail-open
+        // (owner spec): a role 1 that never picks up at the A mineral holds
+        // the book exactly like the old 1183 flip gate did.
+        public bool GateWorkerPickupAtTarget { get; set; }
+        // owner spec 2026-11-20 09:37 + 10:40 (JIT first-return stop bump):
+        // valid on the post-bump Gather row: the SMART may not pass until a
+        // JitBumpRole1Live bump row in THIS book has executed on a strictly
+        // earlier frame — the SMART is the frame AFTER the stop bump (owner
+        // metric: role 1's sooner return, so the bump gets its frame to act
+        // before role 3's harvest command). Mechanical gate (not a relative
+        // frame) so pass interleaving cannot fire it same-frame as the bump.
+        // The recorded bump frame is per worker; the book never revisits the
+        // flagged row (it sits before the loop target), so first return only.
+        public bool RequirePriorBumpFrame { get; set; }
+        // owner spec 2026-11-20 13:08 (chase bump): the 13:08 chase move is a
+        // FIXED point (TA's SMH), not a JitBumpRole1Live resolution, but its
+        // row is still THE bump — the executor records its issue frame so the
+        // flagged post-bump Gather holds to the next frame exactly as the
+        // JitBumpRole1Live books do.
+        public bool RecordBumpFrame { get; set; }
         // Mineral-bank gate (owner spec 2026-11-17 06:20 "change the suicide
         // to Bank 200"): the row's gate passes — latched, like the flip gate —
         // once the bot's mineral bank reaches this value (-1 = disabled).
@@ -538,6 +649,32 @@ namespace BabySharkBot.Setup
         // RawAbility rows (-1 = unset): the ability issued at the row's
         // resolved point, e.g. 3684 EFFECT_SPRAY.
         public int RawAbilityId { get; set; } = -1;
+        // Crossing partner (owner spec 2026-11-27 21:19, S1/S2 + S2/T2 return
+        // crossings), valid on Point=WorkerCrossOutGate rows: the tag of the
+        // INBOUND partner the outbound worker crosses. Purely additive —
+        // carries no gating semantics of its own (unlike GateWorkerTag) and
+        // is read only by the WorkerCrossOutGate resolver.
+        public ulong CrossPartnerTag { get; set; }
+
+        // Partner-proximity trigger (owner spec 2026-12-09 14:31, the 16-T4G
+        // return reroute: "before it collides with 2-T2 give it a Mineral
+        // Walk to M42"), valid on command rows carrying CrossPartnerTag
+        // (-1 = off): the row may not pass while the partner is BEYOND this
+        // range of the worker. The executor also passes the row once the
+        // partner is ALREADY past (IsPartnerCrossed true) so a book can never
+        // park waiting for a pass that happened before the row armed.
+        public float RequirePartnerWithin { get; set; } = -1f;
+
+        // Partner-passed release (owner spec 2026-12-09 14:31 + 18:13 "once
+        // it has passed thru it can return cargo"), valid on Wait rows
+        // carrying CrossPartnerTag: the row passes once the pair has been in
+        // contact (<=1.0u) and separated again (>1.5u) — the
+        // contact-then-separation state machine in IsPartnerCrossed, which
+        // also re-arms past 3.5u so one pass cannot latch future approaches.
+        // The partner's position is read LIVE from the current observation
+        // (the stay phase does not refresh RuntimeWorkers positions for
+        // non-book workers), so the gate works in the stay phase too.
+        public bool PartnerCrossedRelease { get; set; }
     }
 
     public sealed class RuntimeWorkerState

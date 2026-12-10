@@ -496,6 +496,152 @@ namespace BabySharkBot.Setup
             }
 
 
+            if (Settings.Flip68BuildMode)
+            {
+                // Blackrock SW canon (owner spec 2026-11-30 18:49 "Each Map
+                // has it's own Cannon"; seats canonized 18:58, order
+                // corrected 2026-12-02 13:22: "The workers are in the wrong
+                // Order W4 should be S1 and W5 should be S3"; completed
+                // 2026-12-02 15:07: "W6 will be S2, W7=B2,W8=B1, W9=Y3,
+                // W10=Y1,W11=Y2,W12=B3. W12 and W7 may need to decide who
+                // can win the race to BB after the hugging for Y1 and B1.
+                // For now W6 thru W12 are on suicide squad"; RE-ROLED
+                // 2026-12-03 18:23: "W3 will now be T1, and W2 will be T2
+                // and W1 is going to be T3"): absolute
+                // W-number seats, team-independent — W1 = T3 (hatchery
+                // hug), W2 = T2 (TB), W3 = T1 (TA first), W4 = S1 (mines SA
+                // first), W5 = S3 (waits for a turn on SA), W6 = S2,
+                // W7 = B2, W8 = B1, W9 = Y3, W10 = Y1, W11 = Y2, W12 = B3.
+                // Team membership is proximity-based, so each team applies
+                // only the canon seats it happens to hold (no warning for
+                // seats held by other teams).
+                if (Settings.BlackrockSwTealBuildMode)
+                {
+                    var blackrockRoleByStartLabel = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["W1"] = "T3",
+                        ["W2"] = "T2",
+                        ["W3"] = "T1",
+                        ["W4"] = "S1",
+                        ["W5"] = "S3",
+                        ["W6"] = "S2",
+                        ["W7"] = "B2",
+                        ["W8"] = "B1",
+                        ["W9"] = "Y3",
+                        ["W10"] = "Y1",
+                        ["W11"] = "Y2",
+                        ["W12"] = "B3"
+                    };
+                    foreach (var role in blackrockRoleByStartLabel)
+                    {
+                        var worker = FindWorkerByStartLabel(teamWorkers, role.Key);
+                        if (worker != null)
+                        {
+                            AssignFinalLabel(worker, role.Value, workerLabelService);
+                        }
+                    }
+
+                    return;
+                }
+
+                // owner spec 2026-11-25 18:47 (canon, FINAL label set — the
+                // label IS the identity, no overlay/patch): the role NUMBER is
+                // semantic everywhere — role 1 mines the team's A mineral
+                // FIRST, role 2 mines the team's B mineral, role 3 waits for
+                // the A mineral. Each worker's label = the team of the mineral
+                // it mines first. Labels only — NoPush flags are not touched
+                // here (the flip68 books own all commands). Seat membership
+                // comes from the build's own book seeding (SeedBook W*/canon-*),
+                // so this table is keyed by W-number and each entry lands in
+                // whichever proximity team holds that worker.
+                //
+                // PatternASplit (owner spec 2026-11-25 18:47, first-mined
+                // minerals verified from pasplit15 WPOS pickup stands):
+                //   Teal:   W2=T1 (TA first f70), W4=T2 (TB first f76),
+                //           W1=T3 (takes TA f115)
+                //   Salmon: W5=S1 (SA first f72), W6=S2 (SB first f68),
+                //           W3=S3 (takes SA f118)
+                //   Blue:   W8=B1 (BA first f72), W7=B2 (BB first f71),
+                //           W10=B3 (takes BA f117)
+                //   Yellow: W11=Y1 (YA first f68), W9=Y2 (YB first f74),
+                //           W12=Y3 (takes YA f114)
+                //
+                // Plain flip68 family (SE/NW, Pattern A, Pattern JIT) keeps the
+                // 2026-11-20 canon table below — the split formation is the
+                // only family member whose opening crosses teams.
+                var exactRoleByStartLabelFlip68 = Settings.PatternASplitBuildMode
+                    ? teamNumber switch
+                    {
+                        1 => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["W2"] = "T1",
+                            ["W4"] = "T2",
+                            ["W1"] = "T3"
+                        },
+                        2 => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["W5"] = "S1",
+                            ["W6"] = "S2",
+                            ["W3"] = "S3"
+                        },
+                        3 => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["W8"] = "B1",
+                            ["W7"] = "B2",
+                            ["W10"] = "B3"
+                        },
+                        4 => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["W11"] = "Y1",
+                            ["W9"] = "Y2",
+                            ["W12"] = "Y3"
+                        },
+                        _ => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                    }
+                    : teamNumber switch
+                    {
+                        1 => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["W2"] = "T1",
+                            ["W3"] = "T2",
+                            ["W4"] = "S3"
+                        },
+                        2 => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["W1"] = "T3",
+                            ["W5"] = "S1",
+                            ["W6"] = "S2"
+                        },
+                        3 => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["W7"] = "B1",
+                            ["W11"] = "B3",
+                            ["W12"] = "Y3"
+                        },
+                        4 => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["W9"] = "Y2",
+                            ["W8"] = "B2",
+                            ["W10"] = "Y1"
+                        },
+                        _ => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                    };
+
+                foreach (var role in exactRoleByStartLabelFlip68)
+                {
+                    var worker = FindWorkerByStartLabel(teamWorkers, role.Key);
+                    if (worker == null)
+                    {
+                        Console.WriteLine($"TeamLabelRegistrationHelper: [WARN] Missing Magannatha flip68 worker {role.Key} for role {role.Value}.");
+                        continue;
+                    }
+
+                    AssignFinalLabel(worker, role.Value, workerLabelService);
+                }
+
+                return;
+            }
+
             if (Settings.IsMagannatha5x5Rotation && Settings.IsMagannathaMap)
             {
                 // 5x5 rotation layout, Version 2 ("5 by 5 starting teams Version 2").
