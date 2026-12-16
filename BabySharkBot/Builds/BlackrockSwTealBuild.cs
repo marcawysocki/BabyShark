@@ -166,8 +166,8 @@ namespace BabySharkBot.Builds
         private bool _stayT4RallyIssued;
         private bool _stayOverlordIssued;
         // --brspool388stay second-drone state (owner spec 2026-12-09 07:37
-        // "then another drone at the next 50"; the 15-B4 drone is a T4 that
-        // mines TB after the morph completes): the overlord egg latch (any
+        // "then another drone at the next 50" — it is a T4-series drone
+        // that mines TB after the morph completes): the overlord egg latch (any
         // egg that is not 13-T4's — separates the two drone eggs), the
         // second drone morph latch, its OBSERVED egg tag, and its TB rally
         // latch.
@@ -193,6 +193,75 @@ namespace BabySharkBot.Builds
         private ulong _stayGasDroneTag;
         private bool _stayGasSeeded;
         private bool _stayGasExtractorLogged;
+        // --brst4gas phase 2 (owner spec 2026-12-10 03:05): 16-T4G's SB flip
+        // latch — the worker labeled "16-T4G" (the second T4G temp onboard,
+        // NOT the gas drone) is booked on its SB carrying edge: the M42
+        // phase-through reroute ("around all its fellow workers so they can
+        // pass thru") and then the macro hatchery build at 275 bank.
+        private bool _stayMhSeeded;
+        private bool _stayMhLogged;
+        // --brsmh12 (owner spec 2026-12-10 13:07 "Pool13-MH12"): the macro
+        // hatchery builder seed latch (the first of T1/T2 — the labeltest
+        // role labels, verified brs_pool13_mh12_1: "T1" -> W3, "T2" -> W2 —
+        // found mining TA past the --brsmh12bank gate gets the pool-builder
+        // run shape at the macro hatchery site), the chosen builder's tag,
+        // and the observed-structure latch.
+        private bool _stayMh12Seeded;
+        private ulong _stayMh12BuilderTag;
+        private bool _stayMh12Logged;
+        // Per-frame speed telemetry for the builder's run legs (the owner's
+        // "is there deceleration" question): last frame's position, -1 =
+        // none yet.
+        private int _stayMh12LastPosFrame = -1;
+        private float _stayMh12LastPosX;
+        private float _stayMh12LastPosY;
+        // --brsmh12past phase-B latch: the one-frame-before-the-pass driver
+        // fired (the MOVE+BUILD overwrite is seeded exactly once).
+        private bool _stayMh12PastSnapped;
+        // The phase-B driver's OWN previous-position fields (separate from
+        // the SPD telemetry fields — that block updates last-pos first,
+        // which zeroed the driver's frameDelta, measured
+        // brs_pool13_mh12_past_bank220/100).
+        private int _stayMh12PrevPosFrame = -1;
+        private float _stayMh12PrevPosX;
+        private float _stayMh12PrevPosY;
+        // --brss2ta latches: the S2->TA transfer book seed, and the post-MH
+        // production ladder (drone@50 -> overlord@100 -> drones until pool ->
+        // zerglings).
+        private bool _stayS2TaSeeded;
+        private bool _stayMhDroneIssued;
+        private ulong _stayMhDroneEggTag;
+        private bool _stayMhOverlordIssued;
+        private ulong _stayMhOverlordEggTag;
+        private bool _stayZerglingRearm = true;
+        private bool _stayMhPoolDroneIssued;
+        private ulong _stayMhPoolDroneEggTag;
+        private float _stayMhPoolDroneEggX = -1f;
+        private float _stayMhPoolDroneEggY = -1f;
+        private ulong _stayMh144Tag;
+        private bool _stayMh144Seeded;
+        // NEW RULE (owner 2026-12-12 00:27 — "THIS NEEDS TO BE THE LAST
+        // TIME"): NO FAKE LABELS EVER. Do NOT label a larva or an egg —
+        // the tag DIES at morph/hatch and the label rots on a dead unit,
+        // or stacks into re-label bandages (the 15-B4 -> 13-T4 corruption).
+        // The ONLY labeling path is the unlabeled-worker scan at the top of
+        // the stay block: when the build sees a WORKER from observation
+        // WITHOUT a label, it gives the next role. The 15-B4 bandage fields
+        // (_stayT4EggX/_stayT4EggY/_stayT4HatchlingRelabeled) are deleted
+        // with the bandage itself.
+        private int _stayNextUnlabeledDroneN = 13;
+        // Pool-drone morph-egg observation trace (owner 16:43 "We may need
+        // to see what observation shows at the morphing egg ... no control
+        // over which larva morphs"): the frame TRAIN_DRONE issues + every
+        // egg (tag/pos/buildProgress) for the 6 frames after.
+        private int _stayMhPoolDroneMorphFrame = -1;
+        // --brsmh12b1 (owner spec 2026-12-11 05:58): the scheduled build-level
+        // Y3->M42 mineral walk (issued at seed+15 so B1 passes through the
+        // transparent Y3 on its north tangent; -1 = none scheduled). The
+        // worker/target tags are resolved at seed time.
+        private readonly List<int> _stayMh12B1Y3SmartFrames = new();
+        private ulong _stayMh12B1Y3SmartTag;
+        private ulong _stayMh12B1Y3SmartTarget;
 
         public BlackrockSwTealBuild(DefaultSharkyBot defaultSharkyBot) : base(defaultSharkyBot)
         {
@@ -236,6 +305,25 @@ namespace BabySharkBot.Builds
             _stayGasDroneTag = 0;
             _stayGasSeeded = false;
             _stayGasExtractorLogged = false;
+            _stayMhSeeded = false;
+            _stayMhLogged = false;
+            _stayS2TaSeeded = false;
+            _stayMhDroneIssued = false;
+            _stayMhDroneEggTag = 0;
+            _stayMhOverlordIssued = false;
+            _stayMhOverlordEggTag = 0;
+            _stayZerglingRearm = true;
+            _stayMhPoolDroneIssued = false;
+            _stayMhPoolDroneEggTag = 0;
+            _stayMhPoolDroneEggX = -1f;
+            _stayMhPoolDroneEggY = -1f;
+            _stayMh144Tag = 0;
+            _stayMh144Seeded = false;
+            _stayNextUnlabeledDroneN = 13;
+            _stayMhPoolDroneMorphFrame = -1;
+            _stayMh12B1Y3SmartFrames.Clear();
+            _stayMh12B1Y3SmartTag = 0;
+            _stayMh12B1Y3SmartTarget = 0;
             Console.WriteLine("[BLACKROCK-SW-TEAL] build started — waiting for map data + observation to seed the 12 worker books");
         }
 
@@ -731,6 +819,39 @@ namespace BabySharkBot.Builds
                 var stayUnits = observation.Observation.RawData.Units;
                 var stayBank = observation.Observation.PlayerCommon?.Minerals ?? 0;
                 var stayLoop = (int)observation.Observation.GameLoop;
+                // NEW RULE (owner 2026-12-12 00:27 — "THIS NEEDS TO BE THE
+                // LAST TIME"): NO FAKE LABELS EVER. Do NOT label a larva or
+                // an egg — the tag DIES at morph/hatch and the label rots
+                // on a dead unit, or stacks into re-label bandages (the
+                // 15-B4 -> 13-T4 corruption). The ONLY labeling path: when
+                // the build sees a WORKER from observation WITHOUT a
+                // label, it gives the next role. The S1 probe gates on the
+                // canon labels having landed (without it the scan could
+                // label one of the twelve during f0 seeding); the
+                // AssignedWorkers check protects a canon worker whose
+                // label hasn't landed yet. Every egg/larva SetLabel that
+                // used to live below is deleted — this scan is the only
+                // drone-labeling path left in this build.
+                if (Settings.BlackrockSwTealMh12 && (BabySharkAI.Instance?.MiningManager?.WorkerLabelService?.GetTag("S1") ?? 0) != 0)
+                {
+                    var ruleStartIndex = Globals.CurrentStartIndex >= 0 ? Globals.CurrentStartIndex : Settings.CurrentSpawnIndex;
+                    var ruleAssigned = Globals.CurrentMapData?.AssignedWorkers?.ElementAtOrDefault(ruleStartIndex);
+                    foreach (var ruleDrone in stayUnits.Where(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_DRONE))
+                    {
+                        if (!string.IsNullOrEmpty(BabySharkAI.Instance?.MiningManager?.WorkerLabelService?.GetLabel(ruleDrone.Tag)))
+                        {
+                            continue;
+                        }
+                        if (ruleAssigned?.Any(a => a != null && a.UnitID == ruleDrone.Tag) == true)
+                        {
+                            continue;
+                        }
+                        var ruleRole = $"{_stayNextUnlabeledDroneN}-T4";
+                        _stayNextUnlabeledDroneN++;
+                        Console.WriteLine($"[BLACKROCK-SW-TEAL ROLE] frame={stayLoop} unlabeled worker tag={ruleDrone.Tag} @({ruleDrone.Pos.X:F3},{ruleDrone.Pos.Y:F3}) -> {ruleRole} (the NEW RULE: label the next unlabeled WORKER from observation; eggs/larvae are NEVER labeled)");
+                        BabySharkAI.Instance?.MiningManager?.WorkerLabelService?.SetLabel(ruleRole, ruleDrone.Tag);
+                    }
+                }
                 if (!_stayPoolObserved)
                 {
                     var poolUnit = stayUnits.FirstOrDefault(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_SPAWNINGPOOL);
@@ -738,6 +859,162 @@ namespace BabySharkBot.Builds
                     {
                         _stayPoolObserved = true;
                         Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} SPAWNING_POOL observed tag={poolUnit.Tag} @({poolUnit.Pos.X:F3},{poolUnit.Pos.Y:F3}) bank={stayBank} — 13-T4 window open");
+                    }
+                }
+                // --brsmh12pooldrone (owner spec 2026-12-11 13:02 "As soon as
+                // the Pool Starts Morph a drone because we have 55 after S3
+                // starts MH so we would have 5 with a drone on the way";
+                // RE-GATED 13:08 — the pool-start spend broke the build):
+                // gated on _stayMh12Seeded, NOT _stayPoolObserved. The
+                // 13:06:47 run proved why: the 50 spend dropped bank under
+                // the --brsmh12bank (220) seed gate right at S3's f893 SA
+                // pickup edge — the latch missed the edge, fired ~f1007,
+                // and the book's ABSOLUTE floors (return f933, thru f955)
+                // had already passed, so the rows fired out of position
+                // (S3 stood at the aim (24.5,18.0) still carrying at f1090;
+                // the MH never built). Gating on the seed instead: the
+                // champion latch timing is untouched, and the drone fires
+                // the very next frame (bank ~270 >= 50) — ~f894, still ~400
+                // frames before the MH. Champion arithmetic: income
+                // f388->f1051 ~355, minus this 50 = 305 >= 300 at the
+                // build — MH frames unchanged, bank lands at ~5 with the
+                // drone on the way. Larva-addressed (the f0-morph law: the
+                // game morphs its own pick regardless of the addressee).
+                // Stops at _stayMh12Logged so it can't double with the
+                // post-MH s2ta ladder's drone (separate
+                // _stayMhPoolDroneIssued state; that ladder is S2Ta-gated
+                // anyway). --brsmh12pooldroneearly swaps the gate back to
+                // _stayPoolObserved (the drone fires ~f490, the owner's
+                // original "as soon as the pool starts" timing) and is
+                // ONLY safe paired with --brsmh12bank=170 — the spend
+                // leaves ~220 at the f893 edge, still clearing 170
+                // (law 23/24); with the 220 gate it is the 13:06 break.
+                if (Settings.BlackrockSwTealMh12 && Settings.BlackrockSwTealMh12PoolDrone
+                    && (Settings.BlackrockSwTealMh12PoolDroneEarly ? _stayPoolObserved : _stayMh12Seeded)
+                    && !_stayMh12Logged && !_stayMhPoolDroneIssued && stayBank >= 50)
+                {
+                    var pdLarvae = stayUnits.Where(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_LARVA).ToList();
+                    if (pdLarvae.Count > 0)
+                    {
+                        _stayMhPoolDroneIssued = true;
+                        _stayMhPoolDroneMorphFrame = stayLoop; // the morph-egg observation trace window (owner 16:43)
+                        var pdEggsAtMorph = stayUnits.Where(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_EGG).ToList();
+                        var pdAddressed = pdLarvae.OrderByDescending(u => u.Tag).First(); // formal addressee — the game morphs its own pick
+                        Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} bank={stayBank} larvae=[{string.Join(", ", pdLarvae.Select(u => $"{u.Tag}@({u.Pos.X:F3},{u.Pos.Y:F3})"))}] eggs=[{string.Join(", ", pdEggsAtMorph.Select(u => $"{u.Tag}@({u.Pos.X:F3},{u.Pos.Y:F3}) prog={u.BuildProgress:F2}"))}] -> TRAIN_DRONE pool-start drone addressed-to tag={pdAddressed.Tag} (the GAME selects)");
+                        morphActions.Add(new SC2APIProtocol.Action
+                        {
+                            ActionRaw = new ActionRaw
+                            {
+                                UnitCommand = new ActionRawUnitCommand
+                                {
+                                    AbilityId = (int)Abilities.TRAIN_DRONE,
+                                    UnitTags = { pdAddressed.Tag },
+                                },
+                            },
+                        });
+                    }
+                }
+                // Morph-egg observation trace (owner 2026-12-11 16:43 "We may
+                // need to see what observation shows at the morphing egg ...
+                // I don't think we have control over which larva morphs"):
+                // the game picks the larva (the f0-morph law), so every egg
+                // with tag/pos/buildProgress logs for the 6 frames after
+                // the morph issues — which egg the game actually made is
+                // visible against the larvae list above.
+                if (_stayMhPoolDroneMorphFrame >= 0 && stayLoop >= _stayMhPoolDroneMorphFrame && stayLoop <= _stayMhPoolDroneMorphFrame + 6)
+                {
+                    var traceEggs = stayUnits.Where(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_EGG).ToList();
+                    var traceLarvae = stayUnits.Where(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_LARVA).ToList();
+                    Console.WriteLine($"[BLACKROCK-SW-TEAL 14-T4-MORPH] frame={stayLoop} eggs=[{string.Join(", ", traceEggs.Select(u => $"{u.Tag}@({u.Pos.X:F3},{u.Pos.Y:F3}) prog={u.BuildProgress:F2}"))}] larvae=[{string.Join(", ", traceLarvae.Select(u => $"{u.Tag}"))}]");
+                }
+                // Pool-drone assignment (owner 2026-12-11 13:48 "The new
+                // drone that we just morphed assign it to TB"; RALLY
+                // DELETED 14:06 — "do Not rally It takes the next
+                // available mineral no matter where you assign it"):
+                // the 13-T4 keep-egg machinery owns the f0 egg, so this
+                // latch claims the FIRST egg that isn't 13-T4's (the
+                // f0-morph law: the game morphs its own pick, the egg is
+                // not necessarily the addressed larva) and records its
+                // spot. The hatched drone gets the owner's three-leg TB
+                // book instead of a rally (below).
+                if (_stayMhPoolDroneIssued && _stayMhPoolDroneEggTag == 0)
+                {
+                    var pdEgg = stayUnits.FirstOrDefault(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_EGG && u.Tag != _stayT4EggTag);
+                    if (pdEgg != null)
+                    {
+                        _stayMhPoolDroneEggTag = pdEgg.Tag;
+                        _stayMhPoolDroneEggX = pdEgg.Pos.X;
+                        _stayMhPoolDroneEggY = pdEgg.Pos.Y;
+                        var pdAllEggs = stayUnits.Where(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_EGG).ToList();
+                        Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} pool-drone egg observed tag={pdEgg.Tag} @({pdEgg.Pos.X:F3},{pdEgg.Pos.Y:F3}) prog={pdEgg.BuildProgress:F2} eggs=[{string.Join(", ", pdAllEggs.Select(u => $"{u.Tag} prog={u.BuildProgress:F2}"))}] (tag/spot recorded only — NO egg label, the NEW RULE; the hatchling gets 14-T4 from the unlabeled-worker scan)");
+                    }
+                }
+                // 14-T4 hatchling latch + TB book (owner 2026-12-11 14:06:
+                // "It needs a Mineral Walk to SA to move thru T2 and angle
+                // around TA then a move to TB in order to avoid other
+                // workers and fit in the pocket. First try f788 Mineral
+                // Walk to SA then move to TB harvest point f806. Smart on
+                // TB f830"). The hatchling is latched the frame the egg
+                // leaves the raw units, a drone within 2.5u of the egg's
+                // recorded spot (the T4-GAS latch verbatim). NO FAKE LABELS
+                // (owner 00:27): the label service is a plain tag map and
+                // does NOT follow egg->drone morphs, so this latch records
+                // the hatchling's TAG only — the 14-T4 label itself comes
+                // from the unlabeled-worker scan above.
+                // SELF-ONBOARD + SEED (the 14:18 fix): the seed no longer
+                // WAITS for an assigned entry — the 14:17 run proved one
+                // NEVER exists: W-B3/W-S3 of the canonical twelve
+                // pre-inflate the temp-spec count to 2, 13-T4's hatchling
+                // takes the B4 slot, and the pool-drone is [TEMP DRONE
+                // SKIP] beyond the specs — the executor walks ASSIGNED
+                // workers only, so the drone default-mined SB under a raw
+                // 1183 (telemetry: single 1183 f785-823, never a book).
+                // TryOnboard14T4 mirrors OnboardTempDrone (team entry +
+                // assigned record on the SA template target, role S4 — the
+                // owner's 16:43 "start as an 'S' worker"); the seed still
+                // refuses to overwrite an in-progress carrying trip.
+                if (_stayMhPoolDroneEggTag != 0 && _stayMh144Tag == 0)
+                {
+                    var pdEggGone = !stayUnits.Any(u => u != null && u.Tag == _stayMhPoolDroneEggTag && u.UnitType == (uint)UnitTypes.ZERG_EGG);
+                    if (pdEggGone)
+                    {
+                        var pdHatchling = stayUnits.FirstOrDefault(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_DRONE
+                            && Math.Abs(u.Pos.X - _stayMhPoolDroneEggX) <= 2.5f && Math.Abs(u.Pos.Y - _stayMhPoolDroneEggY) <= 2.5f);
+                        if (pdHatchling != null)
+                        {
+                            _stayMh144Tag = pdHatchling.Tag;
+                            Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} 14-T4 hatchling tag={pdHatchling.Tag} @({pdHatchling.Pos.X:F3},{pdHatchling.Pos.Y:F3}) latched (egg gone from raw units; label from the unlabeled-worker scan)");
+                        }
+                    }
+                }
+                if (_stayMh144Tag != 0 && !_stayMh144Seeded)
+                {
+                    var pdDroneUnit = stayUnits.FirstOrDefault(u => u != null && u.Tag == _stayMh144Tag);
+                    var pdCarrying = pdDroneUnit?.BuffIds != null && pdDroneUnit.BuffIds.Any(b => b == 271 || b == 272);
+                    if (pdDroneUnit != null && !pdCarrying)
+                    {
+                        if (Settings.RuntimeWorkers.TryGetValue(_stayMh144Tag, out var pdRt)
+                            && pdRt.Instructions.Count > 0
+                            && string.Equals(pdRt.Instructions[0].InstructionSet, Set, StringComparison.Ordinal))
+                        {
+                            _stayMh144Seeded = true; // already ours (a re-entry)
+                        }
+                        else
+                        {
+                            var pdStartIndex = Globals.CurrentStartIndex >= 0 ? Globals.CurrentStartIndex : Settings.CurrentSpawnIndex;
+                            var pdAssigned = Globals.CurrentMapData?.AssignedWorkers?.ElementAtOrDefault(pdStartIndex);
+                            var pdHasAssigned = pdAssigned?.Any(a => a != null && a.UnitID == _stayMh144Tag) == true;
+                            if (!pdHasAssigned)
+                            {
+                                pdHasAssigned = TryOnboard14T4(pdDroneUnit, pdStartIndex, pdAssigned, stayLoop);
+                            }
+                            if (pdHasAssigned && TryBuild14T4Book(stayUnits, out var pdBook, out var pdDesc))
+                            {
+                                _stayMh144Seeded = true;
+                                SeedBook(_stayMh144Tag, pdBook, stayLoop, "14T4SA");
+                                Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} 14-T4 SA pair book seeded: {pdDesc}");
+                            }
+                        }
                     }
                 }
                 if (_stayPoolObserved && !Settings.BlackrockSwTeal13T4Keep && !_stayT4MorphIssued && stayBank >= 50)
@@ -762,7 +1039,11 @@ namespace BabySharkBot.Builds
                     }
                 }
                 // Under --brs13t4keep the f451 morph never issues — the kept
-                // f0 egg IS 13-T4, latched here the frame it is observed.
+                // f0 egg's HATCHLING is 13-T4. The egg's TAG is recorded
+                // here the frame it is observed (for the TB rally below and
+                // the pool-drone latch's exclusion) — the egg itself is NOT
+                // labeled; the drone's 13-T4 label comes from the
+                // unlabeled-worker scan (NO FAKE LABELS, owner 00:27).
                 if ((_stayT4MorphIssued || Settings.BlackrockSwTeal13T4Keep) && _stayT4EggTag == 0)
                 {
                     var stayEggs = stayUnits.Where(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_EGG).ToList();
@@ -770,8 +1051,7 @@ namespace BabySharkBot.Builds
                     {
                         var egg = stayEggs.OrderByDescending(u => u.Tag).First();
                         _stayT4EggTag = egg.Tag;
-                        Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} 13-T4 is the OBSERVED egg tag={egg.Tag} @({egg.Pos.X:F3},{egg.Pos.Y:F3}) eggs=[{string.Join(", ", stayEggs.Select(u => $"{u.Tag}"))}]");
-                        BabySharkAI.Instance?.MiningManager?.WorkerLabelService?.SetLabel("13-T4", egg.Tag);
+                        Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} 13-T4's OBSERVED egg tag={egg.Tag} @({egg.Pos.X:F3},{egg.Pos.Y:F3}) eggs=[{string.Join(", ", stayEggs.Select(u => $"{u.Tag}"))}] (tag recorded for the TB rally — NO egg label, the NEW RULE)");
                     }
                 }
                 if (_stayT4EggTag != 0 && !_stayT4RallyIssued)
@@ -815,16 +1095,17 @@ namespace BabySharkBot.Builds
                 // (two eggs, 15 drones before the overlord). The manual egg
                 // counts as in-progress when the overlord beat later sets
                 // 14 — the manager stays quiet.
-                if (Settings.BlackrockSwTealStayDroneFirst && Settings.BlackrockSwTeal13T4Keep
+                if (!Settings.BlackrockSwTealMh12
+                    && Settings.BlackrockSwTealStayDroneFirst && Settings.BlackrockSwTeal13T4Keep
                     && _stayPoolObserved && !_stayDroneFirstMorphIssued && stayBank >= 50)
                 {
                     var dfLarvae = stayUnits.Where(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_LARVA).ToList();
                     if (dfLarvae.Count > 0)
                     {
                         _stayDroneFirstMorphIssued = true;
-                        _stayDrone2WindowOpen = true; // the drone-#2 latch below claims this egg: labeled T4, rallied to TB
+                        _stayDrone2WindowOpen = true; // the drone-#2 latch below claims this egg's tag for the TB rally — the hatched drone's label comes from the unlabeled-worker scan (NO egg label)
                         var dfAddressed = dfLarvae.OrderByDescending(u => u.Tag).First(); // formal addressee — the game morphs its own pick
-                        Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} bank={stayBank} larvae=[{string.Join(", ", dfLarvae.Select(u => $"{u.Tag}@({u.Pos.X:F3},{u.Pos.Y:F3})"))}] -> TRAIN_DRONE drone-first addressed-to tag={dfAddressed.Tag} (the GAME selects; observed egg labeled T4, rallied TB)");
+                        Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} bank={stayBank} larvae=[{string.Join(", ", dfLarvae.Select(u => $"{u.Tag}@({u.Pos.X:F3},{u.Pos.Y:F3})"))}] -> TRAIN_DRONE drone-first addressed-to tag={dfAddressed.Tag} (the GAME selects; observed egg rallied TB — NO egg label, the NEW RULE)");
                         morphActions.Add(new SC2APIProtocol.Action
                         {
                             ActionRaw = new ActionRaw
@@ -838,7 +1119,8 @@ namespace BabySharkBot.Builds
                         });
                     }
                 }
-                if (_stayPoolObserved && _stayT4EggTag != 0 && !_stayOverlordIssued && stayBank >= 100)
+                if (!Settings.BlackrockSwTealMh12
+                    && _stayPoolObserved && _stayT4EggTag != 0 && !_stayOverlordIssued && stayBank >= 100)
                 {
                     // Addressed to a live LARVA, not the hatchery (measured
                     // brs_pool388_bank200b: hatchery-addressed TRAIN_OVERLORD
@@ -881,11 +1163,12 @@ namespace BabySharkBot.Builds
                 // MacroData.DesiredUnitCounts[ZERG_DRONE] = 14 and opens
                 // this window; BabySharkBuildManager morphs the drone
                 // itself (bank >= 50, done+in-progress < 14). This block
-                // does NOT issue the morph — it labels and rallies the
-                // manager's egg: the first egg observed that is neither
-                // 13-T4's nor the overlord's is the 15-B4 drone — labeled
-                // T4 and rallied to TB so it auto-mines TB when the morph
-                // completes.
+                // does NOT issue the morph — it rallies the manager's egg:
+                // the first egg observed that is neither 13-T4's nor the
+                // overlord's is the post-overlord ladder drone, rallied to
+                // TB so it auto-mines TB when the morph completes. Its
+                // label comes from the unlabeled-worker scan — NO egg
+                // label (the NEW RULE, owner 2026-12-12 00:27).
                 if (_stayOverlordIssued && _stayOverlordEggTag == 0)
                 {
                     // The latch excludes BOTH prior eggs: 13-T4's AND the
@@ -927,8 +1210,10 @@ namespace BabySharkBot.Builds
                         // 0.5u of the egg's last spot at f787).
                         _stayDrone2EggX = drone2Egg.Pos.X;
                         _stayDrone2EggY = drone2Egg.Pos.Y;
-                        Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} drone #2 (15-B4, the build manager's) is the OBSERVED egg tag={drone2Egg.Tag} @({drone2Egg.Pos.X:F3},{drone2Egg.Pos.Y:F3})");
-                        BabySharkAI.Instance?.MiningManager?.WorkerLabelService?.SetLabel("T4", drone2Egg.Tag);
+                        // NO FAKE LABELS (owner 00:27): the egg is NOT
+                        // labeled — the hatched drone's label comes from the
+                        // unlabeled-worker scan.
+                        Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} drone #2 (the build manager's post-overlord ladder drone) is the OBSERVED egg tag={drone2Egg.Tag} @({drone2Egg.Pos.X:F3},{drone2Egg.Pos.Y:F3})");
                     }
                 }
                 if (_stayDrone2EggTag != 0 && !_stayDrone2RallyIssued)
@@ -943,7 +1228,7 @@ namespace BabySharkBot.Builds
                     if (drone2LiveTb != null)
                     {
                         _stayDrone2RallyIssued = true;
-                        Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} rally drone #2 (15-B4, labeled T4) egg={_stayDrone2EggTag} -> TB mineral={drone2LiveTb.Tag} (the hatched drone auto-mines TB)");
+                        Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} rally drone #2 egg={_stayDrone2EggTag} -> TB mineral={drone2LiveTb.Tag} (the hatched drone auto-mines TB; its label comes from the unlabeled-worker scan — NO egg label, the NEW RULE)");
                         morphActions.Add(new SC2APIProtocol.Action
                         {
                             ActionRaw = new ActionRaw
@@ -1047,6 +1332,738 @@ namespace BabySharkBot.Builds
                                 Console.WriteLine($"[BLACKROCK-SW-TEAL T4-GAS] frame={stayLoop} EXTRACTOR observed tag={extractor.Tag} @({extractor.Pos.X:F3},{extractor.Pos.Y:F3}) buildProgress={extractor.BuildProgress:F3}");
                             }
                         }
+                    }
+                }
+                // --brst4gas phase 2 (owner spec 2026-12-10 03:05): "When
+                // 16-T4G flips on SB around f1149 have it Mineral Walk around
+                // all its fellow workers so they can pass thru. Like the
+                // previous Extractor Builder when it reaches the same place
+                // it can return cargo. After it has returned cargo move to
+                // 2.5 SE of the MacroHatchery Snap and build a Hatchery at
+                // 275 bank." The 16-T4G drone (the second T4G temp onboard —
+                // the label service's current "16-T4G" holder, never the gas
+                // drone) is booked ON its SB carrying edge: carrying buff +
+                // still within 2.5u of SB's center (the whole early return
+                // leg qualifies, so the exact flip frame needs no frame
+                // number). The jitMH5x5 temp book is overwritten the way the
+                // gas book overwrote it — only while the runtime book is not
+                // already one of ours, so a re-entry can never reset an
+                // in-progress trip.
+                if (Settings.BlackrockSwTealT4Gas && Settings.BlackrockSwTealStayDroneFirst && Settings.BlackrockSwTeal13T4Keep
+                    && _stayGasSeeded && !_stayMhSeeded)
+                {
+                    var mhTag = BabySharkAI.Instance?.MiningManager?.WorkerLabelService?.GetTag("16-T4G") ?? 0;
+                    var mhUnit = mhTag != 0 && mhTag != _stayGasDroneTag
+                        ? stayUnits.FirstOrDefault(u => u != null && u.Tag == mhTag && u.UnitType == (uint)UnitTypes.ZERG_DRONE)
+                        : null;
+                    if (mhUnit != null
+                        && mhUnit.BuffIds != null && mhUnit.BuffIds.Any(b => b == 271 || b == 272))
+                    {
+                        var mhStartIndex = Globals.CurrentStartIndex >= 0 ? Globals.CurrentStartIndex : Settings.CurrentSpawnIndex;
+                        var mhSb = Globals.CurrentMapData?.OrderedMainMinerals?.ElementAtOrDefault(mhStartIndex)?
+                            .FirstOrDefault(m => m != null && string.Equals(m.FinalLabel, "SB", StringComparison.OrdinalIgnoreCase) && m.UnitTag != 0);
+                        var atSbFace = false;
+                        if (mhSb != null && mhSb.Position != null && (mhSb.Position.X != 0f || mhSb.Position.Y != 0f))
+                        {
+                            var sdx = mhUnit.Pos.X - mhSb.Position.X;
+                            var sdy = mhUnit.Pos.Y - mhSb.Position.Y;
+                            atSbFace = sdx * sdx + sdy * sdy <= 2.5f * 2.5f;
+                        }
+                        if (atSbFace
+                            && Settings.RuntimeWorkers.TryGetValue(mhTag, out var mhRt)
+                            && mhRt.Instructions.Count > 0
+                            && !string.Equals(mhRt.Instructions[0].InstructionSet, Set, StringComparison.Ordinal)
+                            && TryBuildT4GasMhBook(stayUnits, mhTag, out var mhBook, out var mhDesc))
+                        {
+                            _stayMhSeeded = true;
+                            SeedBook(mhTag, mhBook, stayLoop, "T4GAS-MH");
+                            Console.WriteLine($"[BLACKROCK-SW-TEAL T4-GAS] frame={stayLoop} 16-T4G SB carrying edge latched @({mhUnit.Pos.X:F3},{mhUnit.Pos.Y:F3}) — macro hatch book seeded: {mhDesc}");
+                        }
+                    }
+                }
+                // Completion evidence (same contract as the extractor log):
+                // the terminal morph — a SECOND self hatchery observed (the
+                // main one is always there). Hoisted OUT of the seeding gate
+                // above: measured t4gas7 — nested inside the
+                // "!_stayMhSeeded" block the check could never run after the
+                // seed flipped the flag (the seed frame is the only frame
+                // both conditions hold, before the hatchery can exist).
+                if (Settings.BlackrockSwTealT4Gas && Settings.BlackrockSwTealStayDroneFirst && Settings.BlackrockSwTeal13T4Keep
+                    && _stayMhSeeded && !_stayMhLogged)
+                {
+                    var mhHatcheries = stayUnits.Count(u => u != null && u.Alliance == Alliance.Self
+                        && u.UnitType == (uint)UnitTypes.ZERG_HATCHERY);
+                    if (mhHatcheries >= 2)
+                    {
+                        _stayMhLogged = true;
+                        var mhBuilt = stayUnits.FirstOrDefault(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_HATCHERY
+                            && u.BuildProgress < 1f);
+                        Console.WriteLine($"[BLACKROCK-SW-TEAL T4-GAS] frame={stayLoop} MACRO HATCHERY observed tag={(mhBuilt != null ? mhBuilt.Tag : 0)} buildProgress={(mhBuilt != null ? mhBuilt.BuildProgress : -1f):F3}");
+                    }
+                }
+                // --brsmh12 (owner spec 2026-12-10 13:07 "Pool13-MH12"): once
+                // the pool starts, NO overlord and NO drones (the two morph
+                // beats above carry an explicit !Mh12 term). The two
+                // remaining Teal workers on TA become the macro hatchery
+                // builders — "T1 or T2 will do what T3 did to build the Pool
+                // except this is a new building": the FIRST one found mining
+                // TA once the bank passes --brsmh12bank (default 100, "First
+                // try 100 bank a Teal worker shoots to the side of the
+                // Hatchery same as the Pool Builder") gets its champion loop
+                // overwritten with the pool-builder run shape aimed at the
+                // macro hatchery site — hf-gated burst AT ITS FLIP (the
+                // pickup edge, T3's pool-run law), the deposit-circle return
+                // (2.75 + --brspoolretd, the very next frame), the queued
+                // thru 0.528 past the site ("a Move Thru Point to Avoid
+                // Deceleration"), the snap one frame before arrival, then
+                // the --brsmh12buildbank gate and the terminal
+                // BUILD_HATCHERY (the executor resolves the site live, the
+                // t4gas precedent). The other TA worker's book is untouched
+                // — it keeps speed mining while the builder travels. The
+                // early/late read ("on arrival we see if it is early or late
+                // and we try one more or one less mining cycle") comes from
+                // the seed line's bank vs the build-issue line's bank.
+                if (Settings.BlackrockSwTealMh12 && _stayPoolObserved && !_stayMh12Seeded
+                    && stayBank >= Settings.BlackrockSwTealMh12Bank)
+                {
+                    if (Settings.BlackrockSwTealMh12B1)
+                    {
+                        // --brsmh12b1 STEP 1 ONLY (owner 2026-12-11 08:51
+                        // "do 1, Only 1" + 09:05 "When B1 Flips on f900 give
+                        // it a move to 5u North of the Hatchery"): latch B1
+                        // CARRYING on its own-mineral pickup edge at/after
+                        // --brsmh12b1from; the book is ONE row — the move to
+                        // --brsmh12b1aimn (default 5) north off the hatchery
+                        // (TryBuildMh12B1Book). No return, no exit leg, no
+                        // thru, no Y3 M42 walk — the owner steps through
+                        // this in VS before the next leg is added.
+                        // THE B1 LABEL IS THE SCREEN LABEL: 7-B1 = W7. The
+                        // labeltest final-label registration fix
+                        // (TeamLabelRegistrationHelper, owner 09:05 "the
+                        // label service better say the same thing as what my
+                        // screen says") makes GetTag("B1") return W7's tag.
+                        // Measured brs_mh12_b1_run4 with the old canon
+                        // (W8="B1"): the latch grabbed W8 — the worker the
+                        // screen calls 8-S3 — at 3-SA, while the real 7-B1
+                        // (the W7 book mines BA, tgt=4300734465) kept mining
+                        // BA. W7 flips BA ~f900 area (owner: "B1 Flips
+                        // f900"); the carrying latch + from>=890 catches
+                        // whichever pickup edge is live.
+                        if (stayLoop >= Settings.BlackrockSwTealMh12B1From)
+                        {
+                            var b1Tag = BabySharkAI.Instance?.MiningManager?.WorkerLabelService?.GetTag("B1") ?? 0;
+                            var b1Unit = b1Tag != 0
+                                ? stayUnits.FirstOrDefault(u => u != null && u.Tag == b1Tag && u.UnitType == (uint)UnitTypes.ZERG_DRONE)
+                                : null;
+                            if (b1Unit != null
+                                && b1Unit.BuffIds != null && b1Unit.BuffIds.Any(b => b == 271 || b == 272)
+                                && Settings.RuntimeWorkers.TryGetValue(b1Tag, out var b1Rt)
+                                && b1Rt.Instructions != null && b1Rt.Instructions.Count > 0)
+                            {
+                                // B1's ACTUAL mineral, from B1's own runtime
+                                // book (measured brs_mh12_b1 run 1: B1 mines
+                                // 3-SA at (14.00,10.50) and flips f895 — the
+                                // owner's "B1 Flips f900" — NOT BA at
+                                // (10.00,14.50); the latch must not assume a
+                                // label). Take the current row's TargetId
+                                // when it is a live mineral within the stand
+                                // distance, else scan the book's rows for a
+                                // live mineral TargetId B1 is standing at.
+                                var b1Hatch = stayUnits.FirstOrDefault(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_HATCHERY);
+                                Unit b1LiveMineral = null;
+                                if (b1Hatch != null)
+                                {
+                                    ulong B1MineralAt(int rowIdx)
+                                    {
+                                        if (rowIdx < 0 || rowIdx >= b1Rt.Instructions.Count)
+                                        {
+                                            return 0;
+                                        }
+                                        var tid = b1Rt.Instructions[rowIdx].TargetId;
+                                        if (tid == 0)
+                                        {
+                                            return 0;
+                                        }
+                                        var mu = stayUnits.FirstOrDefault(u => u != null && u.Tag == tid && u.Alliance == Alliance.Neutral && IsMineralFieldType(u.UnitType));
+                                        if (mu == null)
+                                        {
+                                            return 0;
+                                        }
+                                        var mdx = mu.Pos.X - b1Unit.Pos.X;
+                                        var mdy = mu.Pos.Y - b1Unit.Pos.Y;
+                                        return mdx * mdx + mdy * mdy <= 2.5f * 2.5f ? tid : 0;
+                                    }
+                                    var b1MineralTag = B1MineralAt(b1Rt.CurInstrIdx);
+                                    if (b1MineralTag == 0)
+                                    {
+                                        foreach (var row in b1Rt.Instructions)
+                                        {
+                                            if (row.TargetId == 0 || row.TargetId == b1MineralTag)
+                                            {
+                                                continue;
+                                            }
+                                            var mu = stayUnits.FirstOrDefault(u => u != null && u.Tag == row.TargetId && u.Alliance == Alliance.Neutral && IsMineralFieldType(u.UnitType));
+                                            if (mu == null)
+                                            {
+                                                continue;
+                                            }
+                                            var mdx = mu.Pos.X - b1Unit.Pos.X;
+                                            var mdy = mu.Pos.Y - b1Unit.Pos.Y;
+                                            if (mdx * mdx + mdy * mdy <= 2.5f * 2.5f)
+                                            {
+                                                b1MineralTag = row.TargetId;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                    b1LiveMineral = b1MineralTag != 0 ? stayUnits.FirstOrDefault(u => u != null && u.Tag == b1MineralTag) : null;
+                                }
+                                if (b1LiveMineral != null && b1Hatch != null)
+                                {
+                                    {
+                                        if (TryBuildMh12B1Book(stayUnits, b1Tag, b1LiveMineral, b1Hatch, stayLoop, out var b1Book, out var b1Desc))
+                                        {
+                                            _stayMh12Seeded = true;
+                                            _stayMh12BuilderTag = b1Tag;
+                                            SeedBook(b1Tag, b1Book, stayLoop, "MH12-B1");
+                                            Console.WriteLine($"[BLACKROCK-SW-TEAL MH12-B1] frame={stayLoop} bank={stayBank} B1 (tag={b1Tag}) latched carrying at mineral={b1LiveMineral.Tag} @({b1Unit.Pos.X:F3},{b1Unit.Pos.Y:F3}) — step book seeded: {b1Desc}");
+                                            // Y3 double SMART on YA (owner
+                                            // 2026-12-11 09:26): "On f912
+                                            // give Y3 a Smart to YA and
+                                            // again f922 give Y3 a Smart on
+                                            // YA so that it stays on YA."
+                                            // ABSOLUTE frames. The SMART
+                                            // parks Y3 as an 1183 waiter on
+                                            // YA (transparent for passes);
+                                            // the f922 re-issue re-anchors
+                                            // it after the engine's ~15f
+                                            // waiter re-path (the 12-07
+                                            // wander law). YA is resolved
+                                            // from Y3's OWN runtime book —
+                                            // the same worker-knowledge law
+                                            // as B1's mineral (the label
+                                            // service's mineral map can hold
+                                            // another start's "YA").
+                                            var b1Y3Tag = BabySharkAI.Instance?.MiningManager?.WorkerLabelService?.GetTag("Y3") ?? 0;
+                                            ulong b1YaTag = 0;
+                                            if (b1Y3Tag != 0 && Settings.RuntimeWorkers.TryGetValue(b1Y3Tag, out var y3Rt) && y3Rt.Instructions != null)
+                                            {
+                                                foreach (var y3Row in y3Rt.Instructions)
+                                                {
+                                                    if (y3Row.TargetId == 0)
+                                                    {
+                                                        continue;
+                                                    }
+                                                    var y3Mu = stayUnits.FirstOrDefault(u => u != null && u.Tag == y3Row.TargetId && u.Alliance == Alliance.Neutral && IsMineralFieldType(u.UnitType));
+                                                    if (y3Mu != null)
+                                                    {
+                                                        b1YaTag = y3Row.TargetId;
+                                                        break;
+                                                    }
+                                                }
+                                            }
+                                            if (b1Y3Tag != 0 && b1YaTag != 0)
+                                            {
+                                                _stayMh12B1Y3SmartFrames.Add(912);
+                                                _stayMh12B1Y3SmartFrames.Add(922);
+                                                _stayMh12B1Y3SmartTag = b1Y3Tag;
+                                                _stayMh12B1Y3SmartTarget = b1YaTag;
+                                                Console.WriteLine($"[BLACKROCK-SW-TEAL MH12-B1] frame={stayLoop} Y3 (tag={b1Y3Tag}) YA SMARTs scheduled f912+f922 target={b1YaTag}");
+                                            }
+                                            else
+                                            {
+                                                Console.WriteLine($"[BLACKROCK-SW-TEAL MH12-B1] frame={stayLoop} Y3 YA SMARTs NOT scheduled — y3Tag={b1Y3Tag} yaTag={b1YaTag} (B1 STEP1 book seeded regardless)");
+                                            }
+                                        }
+                                        else
+                                        {
+                                            Console.WriteLine($"[BLACKROCK-SW-TEAL MH12-B1] frame={stayLoop} B1 eligible but book build failed (geometry/site) — retrying next eligible edge");
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    else if (Settings.BlackrockSwTealMh12S3)
+                    {
+                        // --brsmh12s3 (owner spec 2026-12-11 10:23): the
+                        // 8-S3 builder-champion test — the step-1 mirror of
+                        // the rolled-back B1 test. Latch S3 CARRYING on
+                        // its own-mineral pickup edge at/after
+                        // --brsmh12s3from (owner "S3 flips on f900"); the
+                        // book is ONE row — the move to hatch+
+                        // (--brsmh12s3east, default 8) East
+                        // (TryBuildMh12S3Book). S3 is the SCREEN label
+                        // 8-S3 = W8 — the labeltest registration and the
+                        // display map agree (owner 09:05 law). B1 and Y3
+                        // keep their pre-B1-test labeltest assignments:
+                        // this branch has no B1 latch and no build-level
+                        // Y3 SMARTs (those live only in the B1 branch).
+                        if (stayLoop >= Settings.BlackrockSwTealMh12S3From)
+                        {
+                            var s3Tag = BabySharkAI.Instance?.MiningManager?.WorkerLabelService?.GetTag("S3") ?? 0;
+                            var s3Unit = s3Tag != 0
+                                ? stayUnits.FirstOrDefault(u => u != null && u.Tag == s3Tag && u.UnitType == (uint)UnitTypes.ZERG_DRONE)
+                                : null;
+                            if (s3Unit != null
+                                && s3Unit.BuffIds != null && s3Unit.BuffIds.Any(b => b == 271 || b == 272)
+                                && Settings.RuntimeWorkers.TryGetValue(s3Tag, out var s3Rt)
+                                && s3Rt.Instructions != null && s3Rt.Instructions.Count > 0)
+                            {
+                                var s3Hatch = stayUnits.FirstOrDefault(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_HATCHERY);
+                                // S3's ACTUAL mineral, from S3's own runtime
+                                // book (the worker-knowledge law) — for the
+                                // latch log only; the step-1 move doesn't
+                                // target it.
+                                ulong s3MineralTag = 0;
+                                if (s3Hatch != null)
+                                {
+                                    foreach (var s3Row in s3Rt.Instructions)
+                                    {
+                                        if (s3Row.TargetId == 0 || s3Row.TargetId == s3MineralTag)
+                                        {
+                                            continue;
+                                        }
+                                        var s3Mu = stayUnits.FirstOrDefault(u => u != null && u.Tag == s3Row.TargetId && u.Alliance == Alliance.Neutral && IsMineralFieldType(u.UnitType));
+                                        if (s3Mu == null)
+                                        {
+                                            continue;
+                                        }
+                                        var mdx = s3Mu.Pos.X - s3Unit.Pos.X;
+                                        var mdy = s3Mu.Pos.Y - s3Unit.Pos.Y;
+                                        if (mdx * mdx + mdy * mdy <= 2.5f * 2.5f)
+                                        {
+                                            s3MineralTag = s3Row.TargetId;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (TryBuildMh12S3Book(stayUnits, s3Tag, s3MineralTag, s3Hatch, out var s3Book, out var s3Desc))
+                                {
+                                    _stayMh12Seeded = true;
+                                    _stayMh12BuilderTag = s3Tag;   // the --brsmh12past phase-B driver keys on this — the S3 champion builds the MH like the B1 champion did
+                                    SeedBook(s3Tag, s3Book, stayLoop, "MH12-S3");
+                                    Console.WriteLine($"[BLACKROCK-SW-TEAL MH12-S3] frame={stayLoop} bank={stayBank} S3 (tag={s3Tag}) latched carrying at mineral={s3MineralTag} @({s3Unit.Pos.X:F3},{s3Unit.Pos.Y:F3}) — step book seeded: {s3Desc}");
+                                }
+                                else
+                                {
+                                    Console.WriteLine($"[BLACKROCK-SW-TEAL MH12-S3] frame={stayLoop} S3 eligible but book build failed — retrying next eligible edge");
+                                }
+                            }
+                        }
+                    }
+                    else
+                    {
+                    var mh12StartIndex = Globals.CurrentStartIndex >= 0 ? Globals.CurrentStartIndex : Settings.CurrentSpawnIndex;
+                    var mh12Ta = Globals.CurrentMapData?.OrderedMainMinerals?.ElementAtOrDefault(mh12StartIndex)?
+                        .FirstOrDefault(m => m != null && string.Equals(m.FinalLabel, "TA", StringComparison.OrdinalIgnoreCase) && m.UnitTag != 0);
+                    var mh12Hatch = stayUnits.FirstOrDefault(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_HATCHERY);
+                    foreach (var mh12Label in new[] { "T1", "T2" })
+                    {
+                        var mh12Tag = BabySharkAI.Instance?.MiningManager?.WorkerLabelService?.GetTag(mh12Label) ?? 0;
+                        if (mh12Tag == 0)
+                        {
+                            continue;
+                        }
+                        var mh12Unit = stayUnits.FirstOrDefault(u => u != null && u.Tag == mh12Tag && u.UnitType == (uint)UnitTypes.ZERG_DRONE);
+                        if (mh12Unit == null)
+                        {
+                            continue;
+                        }
+                        // Eligibility: actually MINING TA — a drone, not
+                        // carrying, within the champion rim stand of TA's
+                        // live position. The retry contract handles the
+                        // rest: a worker mid-switch or mid-return fails the
+                        // proximity gate this frame and is re-examined the
+                        // next (the TrySeed contract).
+                        if (mh12Unit.BuffIds != null && mh12Unit.BuffIds.Any(b => b == 271 || b == 272))
+                        {
+                            continue;
+                        }
+                        var mh12LiveTa = mh12Ta != null ? stayUnits.FirstOrDefault(u => u != null && u.Tag == mh12Ta.UnitTag) : null;
+                        if (mh12LiveTa == null)
+                        {
+                            continue;
+                        }
+                        var mh12Dx = mh12Unit.Pos.X - mh12LiveTa.Pos.X;
+                        var mh12Dy = mh12Unit.Pos.Y - mh12LiveTa.Pos.Y;
+                        if (mh12Dx * mh12Dx + mh12Dy * mh12Dy > 1.7f * 1.7f)
+                        {
+                            continue;
+                        }
+                        if (!Settings.RuntimeWorkers.TryGetValue(mh12Tag, out var mh12Rt)
+                            || mh12Rt.Instructions == null || mh12Rt.Instructions.Count == 0)
+                        {
+                            continue;
+                        }
+                        if (!TryBuildMh12Book(stayUnits, mh12Tag, mh12Ta, mh12Hatch, out var mh12Book, out var mh12Desc))
+                        {
+                            continue;
+                        }
+                        _stayMh12Seeded = true;
+                        _stayMh12BuilderTag = mh12Tag;
+                        SeedBook(mh12Tag, mh12Book, stayLoop, "MH12");
+                        Console.WriteLine($"[BLACKROCK-SW-TEAL MH12] frame={stayLoop} bank={stayBank} {mh12Label} (tag={mh12Tag}) latched mining TA @({mh12Unit.Pos.X:F3},{mh12Unit.Pos.Y:F3}) — macro hatchery builder book seeded: {mh12Desc}");
+                        break;
+                    }
+                    }
+                }
+                // --brsmh12b1: the scheduled build-level Y3->YA SMARTs (owner
+                // 2026-12-11 09:26 "On f912 give Y3 a Smart to YA and again
+                // f922 give Y3 a Smart on YA so that it stays on YA"). Each
+                // pending frame fires exactly once when stayLoop reaches it
+                // (absolute frames; if the B1 seed lands past one, it fires
+                // on the next pass — the log shows the scheduled frame).
+                while (_stayMh12B1Y3SmartFrames.Count > 0 && stayLoop >= _stayMh12B1Y3SmartFrames[0])
+                {
+                    var y3SmartFrame = _stayMh12B1Y3SmartFrames[0];
+                    _stayMh12B1Y3SmartFrames.RemoveAt(0);
+                    if (_stayMh12B1Y3SmartTag != 0 && _stayMh12B1Y3SmartTarget != 0)
+                    {
+                        morphActions.Add(new SC2APIProtocol.Action
+                        {
+                            ActionRaw = new ActionRaw
+                            {
+                                UnitCommand = new ActionRawUnitCommand
+                                {
+                                    AbilityId = (int)Abilities.SMART,
+                                    UnitTags = { _stayMh12B1Y3SmartTag },
+                                    TargetUnitTag = _stayMh12B1Y3SmartTarget,
+                                },
+                            },
+                        });
+                        Console.WriteLine($"[BLACKROCK-SW-TEAL MH12-B1] frame={stayLoop} Y3 (tag={_stayMh12B1Y3SmartTag}) YA SMART ISSUED (scheduled f{y3SmartFrame})");
+                    }
+                }
+                // MH12 completion evidence (the t4gas completion block's
+                // shape): the second self hatchery observed — the main one
+                // is always there.
+                if (Settings.BlackrockSwTealMh12 && _stayMh12Seeded && !_stayMh12Logged)
+                {
+                    var mh12Hatcheries = stayUnits.Count(u => u != null && u.Alliance == Alliance.Self
+                        && u.UnitType == (uint)UnitTypes.ZERG_HATCHERY);
+                    if (mh12Hatcheries >= 2)
+                    {
+                        _stayMh12Logged = true;
+                        var mh12Built = stayUnits.FirstOrDefault(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_HATCHERY
+                            && u.BuildProgress < 1f);
+                        Console.WriteLine($"[BLACKROCK-SW-TEAL MH12] frame={stayLoop} MACRO HATCHERY observed tag={(mh12Built != null ? mh12Built.Tag : 0)} buildProgress={(mh12Built != null ? mh12Built.BuildProgress : -1f):F3} builder={_stayMh12BuilderTag}");
+                    }
+                }
+                // --brss2ta (owner spec 2026-12-10 17:45): S2 replaces the Teal
+                // builder on TA. Seeded alongside the MH12 builder book (same
+                // bank gate, builder already latched) — S2's champion SB loop
+                // is overwritten with the transfer book. Eligibility: S2 is a
+                // live drone, CARRYING, within 2.5u of SB — i.e. the SB pickup
+                // edge itself ("S2 flips on SB", the owner's trigger verbatim).
+                // The carrying latch is the whole design (measured 2026-12-10,
+                // brs_pool13_mh12_s2ta_bank220 + the fix1 trace): the previous
+                // mid-return latch caught S2 EMPTY — the trace shows its SB
+                // load was deposited BEFORE f830, its row-0 SB re-trip never
+                // engaged, the M42 walk fired empty, and the RequireCargo
+                // return row held (the brs_pool388c law) — an 878-frame
+                // runaway to M42 (f903->f1819). A raw gather order keeps the
+                // cargo (fix1: the buff stayed on f908->f2619 through the
+                // whole M42 leg), so a pickup-edge seed guarantees the walk
+                // starts carrying and the east-gate return fires. The retry
+                // contract: a mistimed seed fails the window and re-examines
+                // next frame (S2 re-enters the window every ~119f cycle at
+                // its SB flip).
+                if (Settings.BlackrockSwTealMh12 && Settings.BlackrockSwTealS2Ta
+                    && _stayMh12Seeded && !_stayS2TaSeeded)
+                {
+                    var s2TaTag = BabySharkAI.Instance?.MiningManager?.WorkerLabelService?.GetTag("S2") ?? 0;
+                    var s2TaUnit = s2TaTag != 0
+                        ? stayUnits.FirstOrDefault(u => u != null && u.Tag == s2TaTag && u.UnitType == (uint)UnitTypes.ZERG_DRONE)
+                        : null;
+                    if (s2TaUnit != null
+                        && s2TaUnit.BuffIds != null && s2TaUnit.BuffIds.Any(b => b == 271 || b == 272))
+                    {
+                        var s2TaStartIndex = Globals.CurrentStartIndex >= 0 ? Globals.CurrentStartIndex : Settings.CurrentSpawnIndex;
+                        var s2TaSb = Globals.CurrentMapData?.OrderedMainMinerals?.ElementAtOrDefault(s2TaStartIndex)?
+                            .FirstOrDefault(m => m != null && string.Equals(m.FinalLabel, "SB", StringComparison.OrdinalIgnoreCase) && m.UnitTag != 0);
+                        var s2TaLiveSb = s2TaSb != null ? stayUnits.FirstOrDefault(u => u != null && u.Tag == s2TaSb.UnitTag) : null;
+                        if (s2TaLiveSb != null)
+                        {
+                            var s2Dx = s2TaUnit.Pos.X - s2TaLiveSb.Pos.X;
+                            var s2Dy = s2TaUnit.Pos.Y - s2TaLiveSb.Pos.Y;
+                            var s2DistSq = s2Dx * s2Dx + s2Dy * s2Dy;
+                            if (s2DistSq <= 2.5f * 2.5f
+                                && TryBuildS2TaBook(stayUnits, s2TaTag, s2TaSb, out var s2TaBook, out var s2TaDesc))
+                            {
+                                _stayS2TaSeeded = true;
+                                SeedBook(s2TaTag, s2TaBook, stayLoop, "S2TA");
+                                Console.WriteLine($"[BLACKROCK-SW-TEAL S2TA] frame={stayLoop} bank={stayBank} S2 (tag={s2TaTag}) latched ON THE SB PICKUP EDGE carrying @({s2TaUnit.Pos.X:F3},{s2TaUnit.Pos.Y:F3}) — TA transfer book seeded: {s2TaDesc}");
+                            }
+                        }
+                    }
+                }
+                // --brss2ta production ladder (owner spec 17:45 "Once the
+                // Hatchery starts, add a drone at 50 followed by an Overlord.
+                // after the Overlord started we want drones until the pool
+                // starts and Zerglings after."). The drone/overlord morphs are
+                // larva-addressed (the f0-morph law: the game morphs its own
+                // pick regardless of the addressee). Egg latches observe the
+                // first self egg that isn't an already-latched one (in MH12
+                // mode no other morphs are in flight — the 13-T4 egg hatched
+                // long ago). The zergling beat re-arms only after the bank
+                // dips below 50, so a supply-capped fizzle (no spend) can't
+                // spam a TRAIN every frame. In the champion the pool is long
+                // built, so "drones until the pool starts" is vacuous and the
+                // ladder reduces to drone -> overlord -> zerglings; the
+                // until-pool drone branch exists for later-pool variants.
+                if (Settings.BlackrockSwTealMh12 && Settings.BlackrockSwTealS2Ta && _stayMh12Logged)
+                {
+                    if (!_stayMhDroneIssued && stayBank >= 50)
+                    {
+                        var mhLarvae = stayUnits.Where(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_LARVA).ToList();
+                        if (mhLarvae.Count > 0)
+                        {
+                            _stayMhDroneIssued = true;
+                            var mhAddressed = mhLarvae.OrderByDescending(u => u.Tag).First();
+                            Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} bank={stayBank} larvae=[{string.Join(", ", mhLarvae.Select(u => $"{u.Tag}@({u.Pos.X:F3},{u.Pos.Y:F3})"))}] -> TRAIN_DRONE post-MH drone addressed-to tag={mhAddressed.Tag} (the GAME selects)");
+                            morphActions.Add(new SC2APIProtocol.Action
+                            {
+                                ActionRaw = new ActionRaw
+                                {
+                                    UnitCommand = new ActionRawUnitCommand
+                                    {
+                                        AbilityId = (int)Abilities.TRAIN_DRONE,
+                                        UnitTags = { mhAddressed.Tag },
+                                    },
+                                },
+                            });
+                        }
+                    }
+                    if (_stayMhDroneIssued && _stayMhDroneEggTag == 0)
+                    {
+                        var mhDroneEgg = stayUnits.FirstOrDefault(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_EGG);
+                        if (mhDroneEgg != null)
+                        {
+                            _stayMhDroneEggTag = mhDroneEgg.Tag;
+                            Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} post-MH drone egg observed tag={mhDroneEgg.Tag} @({mhDroneEgg.Pos.X:F3},{mhDroneEgg.Pos.Y:F3})");
+                        }
+                    }
+                    if (_stayMhDroneEggTag != 0 && !_stayMhOverlordIssued && stayBank >= 100)
+                    {
+                        var ovLarvae = stayUnits.Where(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_LARVA).ToList();
+                        if (ovLarvae.Count > 0)
+                        {
+                            _stayMhOverlordIssued = true;
+                            var ovAddressed = ovLarvae.OrderByDescending(u => u.Tag).First();
+                            Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} bank={stayBank} -> TRAIN_OVERLORD post-MH addressed-to tag={ovAddressed.Tag} (the GAME selects)");
+                            morphActions.Add(new SC2APIProtocol.Action
+                            {
+                                ActionRaw = new ActionRaw
+                                {
+                                    UnitCommand = new ActionRawUnitCommand
+                                    {
+                                        AbilityId = (int)Abilities.TRAIN_OVERLORD,
+                                        UnitTags = { ovAddressed.Tag },
+                                    },
+                                },
+                            });
+                        }
+                    }
+                    if (_stayMhOverlordIssued && _stayMhOverlordEggTag == 0)
+                    {
+                        var ovEgg = stayUnits.FirstOrDefault(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_EGG && u.Tag != _stayMhDroneEggTag);
+                        if (ovEgg != null)
+                        {
+                            _stayMhOverlordEggTag = ovEgg.Tag;
+                            Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} post-MH overlord egg observed tag={ovEgg.Tag} @({ovEgg.Pos.X:F3},{ovEgg.Pos.Y:F3})");
+                        }
+                    }
+                    if (_stayMhOverlordEggTag != 0)
+                    {
+                        if (!_stayPoolObserved)
+                        {
+                            // drones until the pool starts (vacuous in the
+                            // champion — the pool is long built)
+                            if (stayBank >= 50)
+                            {
+                                var dLarvae = stayUnits.Where(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_LARVA).ToList();
+                                if (dLarvae.Count > 0)
+                                {
+                                    var dAddressed = dLarvae.OrderByDescending(u => u.Tag).First();
+                                    Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} bank={stayBank} -> TRAIN_DRONE until-pool drone addressed-to tag={dAddressed.Tag}");
+                                    morphActions.Add(new SC2APIProtocol.Action
+                                    {
+                                        ActionRaw = new ActionRaw
+                                        {
+                                            UnitCommand = new ActionRawUnitCommand
+                                            {
+                                                AbilityId = (int)Abilities.TRAIN_DRONE,
+                                                UnitTags = { dAddressed.Tag },
+                                            },
+                                        },
+                                    });
+                                }
+                            }
+                        }
+                        else if (_stayZerglingRearm)
+                        {
+                            if (stayBank < 50)
+                            {
+                                _stayZerglingRearm = true; // stays armed through the dip
+                            }
+                            else
+                            {
+                                var zLarvae = stayUnits.Where(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_LARVA).ToList();
+                                if (zLarvae.Count > 0)
+                                {
+                                    _stayZerglingRearm = false; // re-arm when the bank dips below 50 (a spent morph drops it; a fizzle leaves it, no spam)
+                                    var zAddressed = zLarvae.OrderByDescending(u => u.Tag).First();
+                                    Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={stayLoop} bank={stayBank} -> TRAIN_ZERGLING addressed-to tag={zAddressed.Tag}");
+                                    morphActions.Add(new SC2APIProtocol.Action
+                                    {
+                                        ActionRaw = new ActionRaw
+                                        {
+                                            UnitCommand = new ActionRawUnitCommand
+                                            {
+                                                AbilityId = (int)Abilities.TRAIN_ZERGLING,
+                                                UnitTags = { zAddressed.Tag },
+                                            },
+                                        },
+                                    });
+                                }
+                            }
+                        }
+                        else if (stayBank < 50)
+                        {
+                            _stayZerglingRearm = true;
+                        }
+                    }
+                }
+                // --brsmh12past phase B (owner spec 2026-12-10 15:25 "One
+                // frame before issue a move to the coordinate, then a build
+                // next frame"): the run book terminated at the deep thru,
+                // so the builder passes the site at full cruise (measured
+                // brs_pool13_mh12_thru3x: 0.176 held through (32.5,22.5)).
+                // Each frame, the frame the builder's live distance to the
+                // site drops to ONE FRAME OF TRAVEL (dist <= spd) while
+                // approaching, overwrite the book with MOVE to the site
+                // (q=false — interrupts the thru order mid-flight; the
+                // target sits ~0.17u ahead, so no braking happens) and the
+                // bank-gated queued BUILD behind it — the move fires the
+                // frame before the pass, the build chains the frame the
+                // worker lands. Eligibility guards: not carrying (the
+                // burst leg is cargo-bearing — the site is far from its
+                // line, but the guard costs nothing), moving at cruise, and
+                // the site is strictly ahead (dot product) so the gate can
+                // never fire while the worker drifts back to the hatchery.
+                // ORDER MATTERS: this block runs BEFORE the SPD telemetry
+                // block below — that block overwrites the shared last-pos
+                // fields each frame, which would make frameDelta 0 here
+                // forever (measured brs_pool13_mh12_past_bank220/100: the
+                // driver never fired). The driver keeps its OWN prev-pos
+                // fields.
+                if (Settings.BlackrockSwTealMh12 && Settings.BlackrockSwTealMh12Past
+                    && _stayMh12Seeded && !_stayMh12PastSnapped && !_stayMh12Logged
+                    && _stayMh12BuilderTag != 0)
+                {
+                    var pastUnit = stayUnits.FirstOrDefault(u => u != null && u.Tag == _stayMh12BuilderTag);
+                    if (pastUnit != null
+                        && (pastUnit.BuffIds == null || !pastUnit.BuffIds.Any(b => b == 271 || b == 272)))
+                    {
+                        var pastStartIndex = Globals.CurrentStartIndex >= 0 ? Globals.CurrentStartIndex : Settings.CurrentSpawnIndex;
+                        var pastSite = ResolveMh12Site(pastStartIndex);
+                        if (pastSite != null && _stayMh12PrevPosFrame >= 0 && stayLoop > _stayMh12PrevPosFrame)
+                        {
+                            var pastFrameDelta = stayLoop - _stayMh12PrevPosFrame;
+                            var pastVx = (double)(pastUnit.Pos.X - _stayMh12PrevPosX) / pastFrameDelta;
+                            var pastVy = (double)(pastUnit.Pos.Y - _stayMh12PrevPosY) / pastFrameDelta;
+                            var pastSpd = Math.Sqrt(pastVx * pastVx + pastVy * pastVy);
+                            var pastDx = (double)(pastSite.X - pastUnit.Pos.X);
+                            var pastDy = (double)(pastSite.Y - pastUnit.Pos.Y);
+                            // Along/perp decomposition of the site vector on
+                            // the velocity line (measured brs_pool13_mh12_
+                            // past2: the worker's deposit->thru line passes
+                            // 0.25u OFF the site center, so the raw
+                            // point-distance gate (0.255 minimum) never
+                            // dropped under spd*1.25+0.02 = 0.24 — the
+                            // driver missed by 0.015). The gate is the
+                            // ALONG-TRACK distance to the closest approach
+                            // (one frame of travel) with a perpendicular
+                            // corridor guard so it only fires on the final
+                            // run-in, never during the burst/return legs.
+                            var pastPerp = Math.Abs(pastDx * pastVy - pastDy * pastVx) / pastSpd;
+                            var pastAlong = (pastVx * pastDx + pastVy * pastDy) / pastSpd;
+                            // (measured brs_pool13_mh12_past4_t2_bank220: at
+                            // thru depth 2.0 the run line sits 0.314u off the
+                            // site — the leg start is the worker's actual
+                            // deposit landing, not the G point the thru is
+                            // aimed from, so deeper thrus rotate the line —
+                            // 0.3 never fires and the book stalls, worker
+                            // idle from f1025. Corridor widened to 0.35: only
+                            // the run leg passes within 0.35u of the site —
+                            // the burst target is 13u west, the return leg
+                            // heads back to the hatchery — so the along/speed
+                            // gates still restrict the fire to the run-in).
+                            if (pastSpd > 0.1 && pastAlong > 0 && pastPerp <= 0.35 && pastAlong <= pastSpd * 1.25 + 0.02)
+                            {
+                                _stayMh12PastSnapped = true;
+                                var pastBook = new List<WorkerInstruction>();
+                                var pastMove = MoveRow(pastSite.X, pastSite.Y, -1);
+                                pastMove.PositionTolerance = 0.25f;
+                                // NoCondition: measured brs_pool13_mh12_past3_bank220
+                                // f1006 — a condition-gated Move row is position-gated,
+                                // and the worker's closest approach to the site was
+                                // 0.255u vs tol 0.25 (missed by 0.005), so the row
+                                // never passed and the worker ran out its old thru
+                                // order to a stop (DRONE NO ORDERS f1022, book row 0
+                                // current, never issued). Choreography move rows pass
+                                // every gate (executor NoCondition rule).
+                                pastMove.NoCondition = true;
+                                pastBook.Add(pastMove);              // [0] the one-frame-before move (interrupts the thru at cruise)
+                                pastBook.Add(new WorkerInstruction // [1] the build bank gate
+                                {
+                                    InstructionSet = Set,
+                                    Command = WorkerInstructionCommand.Wait,
+                                    RequireMinerals = Settings.BlackrockSwTealMh12BuildBank,
+                                });
+                                pastBook.Add(new WorkerInstruction // [2] the build — queued behind the move (the cascade law)
+                                {
+                                    InstructionSet = Set,
+                                    Command = WorkerInstructionCommand.BuildHatchery,
+                                    Point = WorkerInstructionPoint.MacroHatcherySite,
+                                    NoCondition = true,
+                                    Queue = true,
+                                });
+                                SeedBook(_stayMh12BuilderTag, pastBook, stayLoop, "MH12-PAST");
+                                Console.WriteLine($"[BLACKROCK-SW-TEAL MH12-PAST] frame={stayLoop} builder={_stayMh12BuilderTag} pos=({pastUnit.Pos.X:F3},{pastUnit.Pos.Y:F3}) along={pastAlong:F3} perp={pastPerp:F3} spd={pastSpd:F3} — one-frame-before MOVE to ({pastSite.X:F2},{pastSite.Y:F2}) seeded, BUILD chained");
+                            }
+                        }
+                        if (!_stayMh12PastSnapped)
+                        {
+                            _stayMh12PrevPosFrame = stayLoop;
+                            _stayMh12PrevPosX = pastUnit.Pos.X;
+                            _stayMh12PrevPosY = pastUnit.Pos.Y;
+                        }
+                    }
+                }
+                // MH12 per-frame speed telemetry (owner question 2026-12-10
+                // 15:03 "is there deceleration"): the TELEMETRY76 stream
+                // stops at f800, before the run legs — log the builder's
+                // per-frame displacement from the seed to the build so the
+                // burst/thru/snap legs can be checked for speed taper
+                // (cruise ≈ 0.176 u/f for a drone at Faster).
+                if (Settings.BlackrockSwTealMh12 && _stayMh12Seeded && !_stayMh12Logged
+                    && _stayMh12BuilderTag != 0)
+                {
+                    var spdUnit = stayUnits.FirstOrDefault(u => u != null && u.Tag == _stayMh12BuilderTag);
+                    if (spdUnit != null)
+                    {
+                        if (_stayMh12LastPosFrame >= 0 && stayLoop > _stayMh12LastPosFrame)
+                        {
+                            var spdDx = (double)spdUnit.Pos.X - _stayMh12LastPosX;
+                            var spdDy = (double)spdUnit.Pos.Y - _stayMh12LastPosY;
+                            var spdDist = Math.Sqrt(spdDx * spdDx + spdDy * spdDy) / (stayLoop - _stayMh12LastPosFrame);
+                            Console.WriteLine($"[MH12 SPD] frame={stayLoop} pos=({spdUnit.Pos.X:F3},{spdUnit.Pos.Y:F3}) spd={spdDist:F3}");
+                        }
+                        _stayMh12LastPosFrame = stayLoop;
+                        _stayMh12LastPosX = spdUnit.Pos.X;
+                        _stayMh12LastPosY = spdUnit.Pos.Y;
                     }
                 }
             }
@@ -4640,6 +5657,25 @@ namespace BabySharkBot.Builds
         // Null when TB/VB/M42/2-T2 can't be resolved from THIS game's live
         // data — the caller retries next frame (the TrySeed contract).
         private const float T4GasPartnerTriggerRange = 2.5f;
+        // --brss2ta staging geometry (measured fix3/fix4/fix5): a harvest-leg
+        // gather that arrives while TA's face is OCCUPIED gets engine-
+        // bounced to a free mineral (fix3 f1098 -> SB, fix4 f1165 -> SB),
+        // while an arrival early in the partner's FREE window parks as the
+        // second worker (fix1 f2700, ~8f after the flip). The fix5 trace
+        // measured T1's true solo cycle: harvest ~65f, FREE window (flip ->
+        // walk-back arrival) only ~35f. The stage point sits EAST of the
+        // TA->hatchery corridor (the deposit-landing side): the fix5 west
+        // stage point's walk crossed the corridor, T1 resumed at the face
+        // in S2's path, and the move died 1.2u short (f1088) — the book
+        // then parked 0.02u outside the anchor tolerance for 4200 frames.
+        // Sequencing law (fix5 cascade post-mortem): a NoCondition MOVE is
+        // one-shot (the book consumed rows [4][5][6] on the deposit frame
+        // and the gate's pass was spent before S2's body was in position),
+        // so a gated position hold (the anchor recipe: TargetId=0 keeps
+        // the hf clause inert, RequireHarvestFrames=0 makes it gated so
+        // the cargo edge can't leak it) must separate the move from the
+        // release gate.
+        private const double S2TaStageDistance = 2.0;
         private static bool TryBuildT4GasBook(IEnumerable<Unit> stayUnits, ulong crossPartnerTag, out List<WorkerInstruction> book, out string desc)
         {
             book = null;
@@ -4725,6 +5761,816 @@ namespace BabySharkBot.Builds
                 Queue = true,                // chains behind the VB move; the game walks into range and builds
             });
             desc = $"TB={liveTb.Tag} -> side({sideX:F2},{sideY:F2}) -> M42 walk x2-T2({crossPartnerTag}) before-contact -> return-asap -> VB=({vbEntry.HarvestPoint.X:F2},{vbEntry.HarvestPoint.Y:F2}) geyser={liveVb.Tag}";
+            return true;
+        }
+
+        // --brst4gas phase 2 (owner spec 2026-12-10 03:05 + 03:47): 16-T4G's
+        // macro hatchery book — seeded ON the drone's SB carrying edge (the
+        // caller gates carrying + at-SB-face). The book is the extractor
+        // builder's shape verbatim (t4gas5, the run the owner's "Like the
+        // previous Extractor Builder" cites: the walk SMART fired at the
+        // pickup edge among the partner, the return fired from wherever the
+        // drone stood) with the single partner widened to the crowd
+        // ("Mineral Walk around all its fellow workers so they can pass
+        // thru" — CrossAnySelfDrone):
+        //   [0] MINERAL WALK to M42-E12 (NoCondition SMART), armed by ANY
+        //       fellow drone within 2.5u BEFORE contact so the passer phases
+        //       thru instead of pathing around;
+        //   [1] WAIT the east-of-returners release (owner correction
+        //       2026-12-10 06:25): the walk stays live until the drone's
+        //       live X clears ALL carrying workers returning from TA — the
+        //       contact-crossed release it replaced let the walk go after
+        //       the FIRST pass (f1164, ~4u into the walk) instead of east
+        //       of the TA return stream;
+        //   [2] RETURN cargo from wherever it stands (the extractor
+        //       builder's "once it has passed thru it can return cargo");
+        //   [3] queued MOVE to the macro hatchery snap + 2.5 SE ("SE" per
+        //       the owner 12-07 08:11 0.2-SE precedent: axis offset +2.5/-2.5);
+        //   [4] WAIT bank >= 275 ("build a Hatchery at 275 bank");
+        //   [5] BUILD_HATCHERY at the snap — the executor resolves the site
+        //       live (Point = MacroHatcherySite), never this row's persist.
+        // No E-side park leg: measured t4gas6 (the first attempt, a
+        // side-move + position-pin variant) parked the drone at the
+        // hatchery's east side and stalled there 3725 frames — (a) a plain
+        // MOVE stops 0.75u short of its target (parked at (19.25,16.5) vs
+        // the (18.50,16.50) pin, outside a 0.5u tolerance), and (b) no
+        // worker path ever comes near the east side: all eight main
+        // minerals are W/N of the hatchery (TA 17,10.5 … YA 10,16.5), so
+        // every return corridor approaches from the far side and the
+        // crowd-gated walk could never arm. The walk therefore fires among
+        // the workers at the SB flip, exactly where the extractor
+        // builder's fired.
+        // Null when SB/M42/the snap can't be resolved from THIS game's live
+        // data — the caller retries next frame (the TrySeed contract).
+        private static bool TryBuildT4GasMhBook(IEnumerable<Unit> stayUnits, ulong workerTag, out List<WorkerInstruction> book, out string desc)
+        {
+            book = null;
+            desc = string.Empty;
+            var startIndex = Globals.CurrentStartIndex >= 0 ? Globals.CurrentStartIndex : Settings.CurrentSpawnIndex;
+            var sbEntry = Globals.CurrentMapData?.OrderedMainMinerals?.ElementAtOrDefault(startIndex)?
+                .FirstOrDefault(m => m != null && string.Equals(m.FinalLabel, "SB", StringComparison.OrdinalIgnoreCase) && m.UnitTag != 0);
+            var liveSb = sbEntry != null ? stayUnits.FirstOrDefault(u => u != null && u.Tag == sbEntry.UnitTag) : null;
+            // The release gate's corridor anchor: TA (owner spec 2026-12-10
+            // 06:25 "Mineral walk until the worker is east of the workers
+            // returning from TA").
+            var taEntry = Globals.CurrentMapData?.OrderedMainMinerals?.ElementAtOrDefault(startIndex)?
+                .FirstOrDefault(m => m != null && string.Equals(m.FinalLabel, "TA", StringComparison.OrdinalIgnoreCase) && m.UnitTag != 0);
+            // The same live anchor as the gas book: the M42-E12 far mineral
+            // (the walk target — the hatchery side point is NOT an anchor in
+            // this book, see the comment above).
+            var m42Entry = (Globals.CurrentMapData?.ExpansionMineralLabels ?? new Dictionary<string, string>())
+                .FirstOrDefault(kvp => string.Equals(kvp.Value, "M42-E12", StringComparison.OrdinalIgnoreCase));
+            var m42Parts = m42Entry.Key?.Split(',');
+            float m42X = 0, m42Y = 0;
+            var m42PosOk = m42Parts != null && m42Parts.Length == 3
+                && float.TryParse(m42Parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out m42X)
+                && float.TryParse(m42Parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out m42Y);
+            var liveM42 = m42PosOk
+                ? stayUnits.FirstOrDefault(u => u != null && u.Alliance == Alliance.Neutral && u.Tag != 0 && IsMineralFieldType(u.UnitType)
+                    && Math.Abs(u.Pos.X - m42X) <= 0.5f && Math.Abs(u.Pos.Y - m42Y) <= 0.5f)
+                : null;
+            // The macro hatchery snap — the same two-step resolution as the
+            // mining manager's ResolveMacroHatcherySite (the latched
+            // placement first, the owner-placement table as fallback).
+            var placement = Globals.CurrentMapData?.MacroHatcheryPlacements?.ElementAtOrDefault(startIndex);
+            Vector2Dto site = null;
+            if (placement != null && (placement.X != 0f || placement.Y != 0f))
+            {
+                site = placement;
+            }
+            else
+            {
+                var townhall = Globals.CurrentMapData?.StartingTownHall?.ElementAtOrDefault(startIndex);
+                if (townhall != null)
+                {
+                    var tableCenter = Services.MacroHatcheryPlacementService.MacroHatcheryOwnerPlacements.Get(
+                        new Point2D { X = townhall.X, Y = townhall.Y });
+                    if (tableCenter != null)
+                    {
+                        site = new Vector2Dto(tableCenter.X, tableCenter.Y, townhall.Z);
+                    }
+                }
+            }
+            if (liveSb == null || taEntry == null || liveM42 == null || site == null || workerTag == 0)
+            {
+                return false;
+            }
+
+            book = new List<WorkerInstruction>();
+            var m42Walk = GatherRow(liveM42.Tag, -1); // [0] the mineral walk — NoCondition SMART, fires among the SB workers on the pickup edge
+            m42Walk.RequirePartnerWithin = T4GasPartnerTriggerRange; // BEFORE contact — the passer phases thru instead of pathing around
+            m42Walk.CrossPartnerTag = 0;            // any-fellow-worker mode (the crowd gates)
+            m42Walk.CrossAnySelfDrone = true;       // owner 03:05 "around ALL its fellow workers"
+            book.Add(m42Walk);
+            book.Add(new WorkerInstruction                // [1] "Mineral walk until the worker is east of the workers returning from TA" (owner 06:25) — the walk stays live while this holds
+            {
+                InstructionSet = Set,
+                Command = WorkerInstructionCommand.Wait,
+                TargetId = taEntry.UnitTag,
+                EastOfReturnersGate = true,
+                EastOfReturnersMineralTag = taEntry.UnitTag,
+                PositionTolerance = 0f,                   // gate-only pass: never the position clause
+            });
+            var mhReturn = ReturnRow(liveSb.Tag, -1); // [2] return cargo the frame the through completes — from wherever the drone stands, like the extractor builder
+            mhReturn.RequireCargo = true;             // only the drone's own carrying leg may fire
+            book.Add(mhReturn);
+            var siteMove = MoveRow(site.X + 2.5f, site.Y - 2.5f, -1); // [3] to the snap + 2.5 SE (axis offset, the owner 08:11 0.2-SE precedent)
+            siteMove.Queue = true;                    // manifests the frame the deposit completes
+            siteMove.NoCondition = true;
+            book.Add(siteMove);
+            book.Add(new WorkerInstruction                // [4] "build a Hatchery at 275 bank" — the mineral-gated wait (the B3 macro-hatch precedent)
+            {
+                InstructionSet = Set,
+                Command = WorkerInstructionCommand.Wait,
+                RequireMinerals = 275,
+            });
+            book.Add(new WorkerInstruction                // [5] the terminal morph — the executor resolves the snap live (Point = MacroHatcherySite)
+            {
+                InstructionSet = Set,
+                Command = WorkerInstructionCommand.BuildHatchery,
+                Point = WorkerInstructionPoint.MacroHatcherySite,
+                NoCondition = true,
+            });
+            desc = $"SB={liveSb.Tag} -> M42 walk xANY before-contact -> EAST-OF-TA-RETURNERS release -> return-asap -> snap({site.X:F2},{site.Y:F2})+2.5SE -> 275 bank -> BUILD_HATCHERY";
+            return true;
+        }
+
+        // --brsmh12 (owner spec 2026-12-10 13:07): the macro hatchery
+        // builder's run book — T3's pool-run legs (the t3b burst/deposit/
+        // thru/snap shape verbatim) with the POOL geometry re-aimed at the
+        // macro hatchery site:
+        //   [0] hf wait — passes at the builder's next TA flip (its own
+        //       auto-cycle keeps mining until then, so the pickup edge is
+        //       exactly the pool run's departure);
+        //   [1] the burst — B = G + 4.0u on the TA->G line, G = the
+        //       hatchery's deposit-circle (r 2.75) touch point on the
+        //       hatchery->site line (the pool's G law, brs_pool4/5/6);
+        //       queued + RequireCargo (the pool run fired at its own hf-gated
+        //       flip and was always carrying; the gate only guards the edge
+        //       case where TA's shared hf counter wraps on the PARTNER's
+        //       flip while the builder is empty mid-cycle);
+        //   [2] the deposit-circle return at the LIVE hatchery center,
+        //       2.75 + --brspoolretd — "Returns Cargo ... the very next
+        //       frame" (the pool run's deposit gate verbatim);
+        //   [3] the queued thru 0.528 past the site on the G->site line
+        //       ("a Move Thru Point to Avoid Deceleration");
+        //   [4] the snap to the site, PositionTolerance 0.25 ("last frame
+        //       move to" — the pool snap's shape);
+        //   [5] WAIT --brsmh12buildbank (default 300, the hatchery cost);
+        //   [6] BUILD_HATCHERY — the executor resolves the site live
+        //       (Point = MacroHatcherySite, the verified t4gas row shape).
+        // Null when TA/the hatchery/the site can't be resolved from THIS
+        // game's live data — the caller retries next frame (the TrySeed
+        // contract).
+        // The macro hatchery snap for this game — the same two-step
+        // resolution everywhere (the latched placement first, the
+        // owner-placement table as fallback). Null when neither resolves.
+        private static Vector2Dto ResolveMh12Site(int startIndex)
+        {
+            var placement = Globals.CurrentMapData?.MacroHatcheryPlacements?.ElementAtOrDefault(startIndex);
+            if (placement != null && (placement.X != 0f || placement.Y != 0f))
+            {
+                return placement;
+            }
+            var townhall = Globals.CurrentMapData?.StartingTownHall?.ElementAtOrDefault(startIndex);
+            if (townhall != null)
+            {
+                var tableCenter = Services.MacroHatcheryPlacementService.MacroHatcheryOwnerPlacements.Get(
+                    new Point2D { X = townhall.X, Y = townhall.Y });
+                if (tableCenter != null)
+                {
+                    return new Vector2Dto(tableCenter.X, tableCenter.Y, townhall.Z);
+                }
+            }
+            return null;
+        }
+
+        private static bool TryBuildMh12Book(IEnumerable<Unit> stayUnits, ulong workerTag, OrderedMineral taEntry, Unit liveHatch, out List<WorkerInstruction> book, out string desc)
+        {
+            book = null;
+            desc = string.Empty;
+            var liveTa = taEntry != null ? stayUnits.FirstOrDefault(u => u != null && u.Tag == taEntry.UnitTag) : null;
+            if (liveTa == null || liveHatch == null || liveHatch.Tag == 0 || workerTag == 0)
+            {
+                return false;
+            }
+            var startIndex = Globals.CurrentStartIndex >= 0 ? Globals.CurrentStartIndex : Settings.CurrentSpawnIndex;
+            var site = ResolveMh12Site(startIndex);
+            if (site == null)
+            {
+                return false;
+            }
+            // G = the deposit-circle (r 2.75) touch point on the
+            // hatchery->site line (the pool G law verbatim).
+            var gX = (double)(site.X - liveHatch.Pos.X);
+            var gY = (double)(site.Y - liveHatch.Pos.Y);
+            var gLen = Math.Sqrt(gX * gX + gY * gY);
+            if (gLen < 1e-6)
+            {
+                return false;
+            }
+            var gcX = (float)(liveHatch.Pos.X + 2.75 * gX / gLen);
+            var gcY = (float)(liveHatch.Pos.Y + 2.75 * gY / gLen);
+            // The TA->G burst line; B = 4.0u past G (the pool B law —
+            // brs_pool7: far enough that the decel into B never starts
+            // before the deposit gate crossing).
+            var ldX = (double)gcX - liveTa.Pos.X;
+            var ldY = (double)gcY - liveTa.Pos.Y;
+            var ldLen = Math.Sqrt(ldX * ldX + ldY * ldY);
+            if (ldLen < 1e-6)
+            {
+                return false;
+            }
+            ldX /= ldLen;
+            ldY /= ldLen;
+            var burstX = (float)(gcX + 4.0 * ldX);
+            var burstY = (float)(gcY + 4.0 * ldY);
+            // The thru point: --brsmh12thrudepth (default 3 x 0.528 = 1.584,
+            // the owner's 15:15 "3 times the distance at top speed" law)
+            // past the site on the G->site line. 0.528 sits inside the
+            // engine's braking envelope at full cruise (measured
+            // brs_pool13_mh12_bank220_spd: 5 frames of taper on the final
+            // approach, ~1.5f lost).
+            var tuX = gX / gLen;
+            var tuY = gY / gLen;
+            var thruX = (float)(site.X + Settings.BlackrockSwTealMh12ThruDepth * tuX);
+            var thruY = (float)(site.Y + Settings.BlackrockSwTealMh12ThruDepth * tuY);
+
+            book = new List<WorkerInstruction>
+            {
+                HarvestFramesWaitRow(taEntry.UnitTag, Settings.BlackrockSwTealFaceHarvestFrames), // [0] the builder's own TA flip
+            };
+            var burst = MoveRow(burstX, burstY, -1);
+            burst.Queue = true;          // manifests at the pickup edge, like the pool run's burst
+            burst.NoCondition = true;
+            burst.RequireCargo = true;   // only the builder's own departure leg may fire (the partner-flip guard)
+            book.Add(burst);                                             // [1] the burst — defeats deceleration off the mineral
+            book.Add(DistanceReturnRowAt(taEntry.UnitTag, liveHatch.Pos.X, liveHatch.Pos.Y, 2.75 + Settings.BlackrockSwTealPoolReturnDist)); // [2] deposit-circle gate — the very next frame
+            var thru = MoveRow(thruX, thruY, -1);
+            thru.Queue = true;
+            thru.NoCondition = true;
+            book.Add(thru);                                              // [3] the thru — depth per --brsmh12thrudepth
+            if (!Settings.BlackrockSwTealMh12Past)
+            {
+                var snap = MoveRow(site.X, site.Y, -1);
+                snap.PositionTolerance = 0.25f;
+                book.Add(snap);                                              // [4] snap one frame before arrival
+                book.Add(new WorkerInstruction                             // [5] the build bank gate
+                {
+                    InstructionSet = Set,
+                    Command = WorkerInstructionCommand.Wait,
+                    RequireMinerals = Settings.BlackrockSwTealMh12BuildBank,
+                });
+                book.Add(new WorkerInstruction                             // [6] the terminal morph — the executor resolves the snap live
+                {
+                    InstructionSet = Set,
+                    Command = WorkerInstructionCommand.BuildHatchery,
+                    Point = WorkerInstructionPoint.MacroHatcherySite,
+                    NoCondition = true,
+                    // Queue=true (the pool-build cascade law, brs_pool388_bank200):
+                    // in the LATE runs the bank wait passes the SAME frame the
+                    // snap move completes — an interrupting q=false build issued
+                    // mid-cascade collides with the snap's same-frame move
+                    // re-issue and the game cancels it (measured brs_pool13_mh12_
+                    // bank220/280: BUILD issued, then ability->none, drone idle
+                    // at the site, no structure). Queued, the build chains
+                    // behind the snap and activates the frame the worker lands.
+                    Queue = true,
+                });
+            }
+            // --brspool388past: the book TERMINATES at the thru (the deep
+            // 3x depth) — the phase-B driver in OnFrame watches the live
+            // position and seeds the MOVE+BUILD overwrite one frame before
+            // the site pass (owner spec 15:25). The snap/wait/build rows
+            // above are omitted on purpose: they would stall at the deep
+            // thru (the brake-to-stop row-completion law, measured
+            // brs_pool13_mh12_thru3x).
+            desc = $"TA={liveTa.Tag} burst=({burstX:F2},{burstY:F2}) G=({gcX:F2},{gcY:F2}) deposit=2.75+{Settings.BlackrockSwTealPoolReturnDist:F2} thru=({thruX:F2},{thruY:F2}) snap=({site.X:F2},{site.Y:F2}) buildbank={Settings.BlackrockSwTealMh12BuildBank}{(Settings.BlackrockSwTealMh12Past ? " PAST-DRIVER" : "")}";
+            return true;
+        }
+
+        // --brsmh12b1 (owner spec 2026-12-11 05:58, restated and accepted;
+        // 08:28 correction — the owner's points LITERALLY, no substitute
+        // geometry): B1 flips on its own mineral (caller latches the
+        // carrying pickup edge; the mineral comes from B1's runtime book,
+        // not a label — measured brs_mh12_b1: B1 mines 3-SA at (14.00,10.50)
+        // and flips f895, the owner's "B1 Flips f900", NOT BA at
+        // (10.00,14.50)) ->
+        // [0] move to --brsmh12b1aimn units NORTH OFF THE HATCHERY,
+        // verbatim "Move to 5u North off the Hatchery" (default 5, the
+        // owner's "Target 4 or 5U" sweep) — the aim is hatch+(0,aimn),
+        // wherever B1 actually stands ->
+        // Y3 mineral-walks to M42 at seed+15 (owner f915) so B1 passes
+        // through it -> [2] the move is RE-ISSUED at seed+20 (owner f920)
+        // -> [3] the SMART return fires AT THE APEX NEXT TO THE HATCHERY:
+        // the gate is the pool deposit-circle law (r 2.75 +
+        // --brspoolretdist) around the hatchery center, so it fires
+        // wherever the worker's actual route crests the circle — the
+        // geometric apex on a clear line, the route's crest around the
+        // footprint on a crossing line -> deposit -> [5] the no-drag exit
+        // leg aimed 6u north / 3u west of the hatchery -> [6] a gated
+        // position hold at the exit aim (the anchor recipe: TargetId=0 +
+        // RequireHarvestFrames=0, position-only) -> [7] the queued move-thru
+        // on the EXIT-AIM->site line at --brsmh12thrudepth past the site.
+        // The book TERMINATES there — the --brsmh12past phase-B driver
+        // watches the live position and seeds MOVE one frame before the
+        // site pass + the chained build.
+        //
+        // The thru is computed on the exit-aim->site line (NOT unit
+        // site->hatchery like the T1/T2 book): the travel line IS
+        // exit-aim->site, and with the thru 1.584 past the site the
+        // run-in converges on the site's y — the driver's 0.35 perp
+        // corridor holds even if the hold passes up to its 0.8 tolerance
+        // off the aim (perp at site ≈ 0.076 x |P.y - site.y|).
+        // --brsmh12b1 STEP BUILDING (owner 2026-12-11 08:51 "do 1, Only 1";
+        // legs added one verified step at a time, the owner steps through in
+        // VS): (1) 09:05 — when B1 flips, a move to hatch+(--brsmh12b1aimn,
+        // default 5) north; (2) 09:26 — build-level Y3 SMARTs on YA at
+        // ABSOLUTE f912 + f922 (the fire block below, not rows here);
+        // (3) 09:35 — the SMART return cargo at ABSOLUTE
+        // --brsmh12b1retframe (default 932; NoCondition row: the absolute
+        // RequireFrame floor is the only gate — the executor bypasses the
+        // position gates for NoCondition rows and the RequireFrame floor
+        // holds it until f932 — plus the RequireCargo guard), then a move
+        // to hatch+(--brsmh12b1exite, default 3)E / (--brsmh12b1exitn,
+        // default 6)N on the deposit-edge release; (4) 09:51 — the
+        // move-thru past the MH site (site + --brsmh12thrudepth on the
+        // exit-aim->site unit line) at ABSOLUTE --brsmh12b1thrframe
+        // (default 955; NoCondition + RequireFrame, NO RequireCargo — the
+        // worker is empty after the deposit). The book TERMINATES at the
+        // thru; the --brsmh12past phase-B driver snaps MOVE+BUILD one
+        // frame before the site pass. (The liveMineral arg stays: the
+        // return row targets it and the caller logs it.)
+        private static bool TryBuildMh12B1Book(IEnumerable<Unit> stayUnits, ulong workerTag, Unit liveMineral, Unit liveHatch, int seedFrame, out List<WorkerInstruction> book, out string desc)
+        {
+            book = null;
+            desc = string.Empty;
+            var worker = workerTag != 0 ? stayUnits.FirstOrDefault(u => u != null && u.Tag == workerTag) : null;
+            if (worker == null || liveHatch == null || liveHatch.Tag == 0 || liveMineral == null)
+            {
+                return false;
+            }
+            var startIndex = Globals.CurrentStartIndex >= 0 ? Globals.CurrentStartIndex : Settings.CurrentSpawnIndex;
+            var site = ResolveMh12Site(startIndex);
+            if (site == null)
+            {
+                return false;
+            }
+            var aim1X = liveHatch.Pos.X;
+            var aim1Y = liveHatch.Pos.Y + Settings.BlackrockSwTealMh12B1AimNorth; // the owner's "5u North of the Hatchery" (4 — the "4 or 5U" sweep — via --brsmh12b1aimn=4)
+            var exitX = liveHatch.Pos.X + Settings.BlackrockSwTealMh12B1ExitEast;   // the owner's "3E 6N of the Hatchery"
+            var exitY = liveHatch.Pos.Y + Settings.BlackrockSwTealMh12B1ExitNorth;
+            // The thru: site + --brsmh12thrudepth on the exit-aim->site unit
+            // line (the established past-driver recipe — the run line the
+            // phase-B driver expects to snap on).
+            var tEx = (double)site.X - exitX;
+            var tEy = (double)site.Y - exitY;
+            var tLen = Math.Sqrt(tEx * tEx + tEy * tEy);
+            if (tLen < 1e-6)
+            {
+                return false;
+            }
+            var thruX = (float)(site.X + Settings.BlackrockSwTealMh12ThruDepth * tEx / tLen);
+            var thruY = (float)(site.Y + Settings.BlackrockSwTealMh12ThruDepth * tEy / tLen);
+            book = new List<WorkerInstruction>();
+            var b1Go = MoveRow(aim1X, aim1Y, -1);
+            b1Go.NoCondition = true;       // fire-and-forget (the fix5 law: the book passes it at the seed cascade)
+            b1Go.RequireCargo = true;      // only the departure leg may fire (the partner-flip guard)
+            book.Add(b1Go);                // [0] step 1 — the flip move to 5u north off the hatchery
+            book.Add(new WorkerInstruction // [1] step 2 (owner f932) — the SMART return cargo: NoCondition (position gates bypassed) + the ABSOLUTE RequireFrame floor (holds until f932) + RequireCargo
+            {
+                InstructionSet = Set,
+                Command = WorkerInstructionCommand.Return,
+                Point = WorkerInstructionPoint.Return,
+                TargetId = liveMineral.Tag,
+                RequireFrame = Settings.BlackrockSwTealMh12B1ReturnFrame,
+                NoCondition = true,
+                RequireCargo = true,
+            });
+            book.Add(new WorkerInstruction // [2] deposit-edge release — no gates: the cargo-handoff edge is the only pass
+            {
+                InstructionSet = Set,
+                Command = WorkerInstructionCommand.Wait,
+                PositionTolerance = 0f,
+            });
+            var b1Exit = MoveRow(exitX, exitY, -1);
+            b1Exit.NoCondition = true;
+            book.Add(b1Exit);              // [3] the exit move — 3E / 6N of the hatchery, fired on the deposit edge
+            var b1Thru = MoveRow(thruX, thruY, -1);
+            b1Thru.NoCondition = true;     // frame-floor row: the ABSOLUTE RequireFrame holds it until f955, position gates bypassed
+            b1Thru.RequireFrame = Settings.BlackrockSwTealMh12B1ThruFrame;
+            book.Add(b1Thru);              // [4] step 3 (owner f955) — the move-thru past the MH site; BOOK TERMINATES (the --brsmh12past phase-B driver snaps MOVE+BUILD before the site pass)
+            desc = $"mineral={liveMineral.Tag} aim1=({aim1X:F2},{aim1Y:F2}) retFrame={Settings.BlackrockSwTealMh12B1ReturnFrame} exit=({exitX:F2},{exitY:F2}) thrFrame={Settings.BlackrockSwTealMh12B1ThruFrame} thru=({thruX:F2},{thruY:F2}) site=({site.X:F2},{site.Y:F2})";
+            return true;
+        }
+
+        // --brsmh12s3 (owner 2026-12-11 10:23 "S3 When S3 flips on f900
+        // give it a move to 8 East of the Hatchery"; 10:41 "Make the move
+        // to 1.5u N/ 8u E, return cargo f933"; 11:13/11:19 "get the
+        // telemetry from the return and calculate the last leg to the
+        // MH ... please put the last leg in the profile"): five rows —
+        // (0) the carry move to hatch+(--brsmh12s3east, default 8)E /
+        // (--brsmh12s3north, default 1.5)N fired CARRYING on S3's pickup
+        // edge; (1) the SMART return cargo at ABSOLUTE
+        // --brsmh12s3retframe (default 933; NoCondition + RequireFrame,
+        // same construction as the B1 f932 return; the mineral is S3's
+        // own, resolved by the caller); (2) the deposit-edge release;
+        // (3) the exit move back to the SAME 1.5N/8E aim on the deposit
+        // edge — measured on the 11:11 trace the deposit lands f936 at
+        // (17.93,14.06) and that aim lies ~on the deposit->site line
+        // (slopes 0.579 vs 0.562), so the exit leg IS the calculated
+        // last-leg line; (4) the move-thru past the MH site (site +
+        // --brsmh12thrudepth on the exit-aim->site unit line) at
+        // ABSOLUTE --brsmh12s3thrframe (default 955 = ramp end: 18f
+        // standstill ramp from the f936 deposit -> cruise ~f954; site
+        // pass ~f1050, B1's 1051). The book TERMINATES at the thru; the
+        // --brsmh12past phase-B driver snaps MOVE+BUILD one frame before
+        // the site pass.
+        private static bool TryBuildMh12S3Book(IEnumerable<Unit> stayUnits, ulong workerTag, ulong mineralTag, Unit liveHatch, out List<WorkerInstruction> book, out string desc)
+        {
+            book = null;
+            desc = string.Empty;
+            var worker = workerTag != 0 ? stayUnits.FirstOrDefault(u => u != null && u.Tag == workerTag) : null;
+            if (worker == null || liveHatch == null || liveHatch.Tag == 0 || mineralTag == 0)
+            {
+                return false;
+            }
+            var startIndex = Globals.CurrentStartIndex >= 0 ? Globals.CurrentStartIndex : Settings.CurrentSpawnIndex;
+            var site = ResolveMh12Site(startIndex);
+            if (site == null)
+            {
+                return false;
+            }
+            var aimX = liveHatch.Pos.X + Settings.BlackrockSwTealMh12S3East;
+            var aimY = liveHatch.Pos.Y + Settings.BlackrockSwTealMh12S3North;
+            // The thru: site + --brsmh12thrudepth on the exit-aim->site
+            // unit line (the established past-driver recipe).
+            var tEx = (double)site.X - aimX;
+            var tEy = (double)site.Y - aimY;
+            var tLen = Math.Sqrt(tEx * tEx + tEy * tEy);
+            if (tLen < 1e-6)
+            {
+                return false;
+            }
+            var thruX = (float)(site.X + Settings.BlackrockSwTealMh12ThruDepth * tEx / tLen);
+            var thruY = (float)(site.Y + Settings.BlackrockSwTealMh12ThruDepth * tEy / tLen);
+            book = new List<WorkerInstruction>();
+            var s3Go = MoveRow(aimX, aimY, -1);
+            s3Go.NoCondition = true;       // fire-and-forget (the fix5 law: the book passes it at the seed cascade)
+            s3Go.RequireCargo = true;      // only the departure leg may fire (the partner-flip guard)
+            book.Add(s3Go);                // [0] step 1 — the flip move to 1.5u N / 8u E of the hatchery
+            book.Add(new WorkerInstruction // [1] step 2 (owner f933) — the SMART return cargo: NoCondition (position gates bypassed) + the ABSOLUTE RequireFrame floor (holds until f933) + RequireCargo
+            {
+                InstructionSet = Set,
+                Command = WorkerInstructionCommand.Return,
+                Point = WorkerInstructionPoint.Return,
+                TargetId = mineralTag,
+                RequireFrame = Settings.BlackrockSwTealMh12S3ReturnFrame,
+                NoCondition = true,
+                RequireCargo = true,
+            });
+            book.Add(new WorkerInstruction // [2] deposit-edge release — no gates: the cargo-handoff edge is the only pass
+            {
+                InstructionSet = Set,
+                Command = WorkerInstructionCommand.Wait,
+                PositionTolerance = 0f,
+            });
+            var s3Exit = MoveRow(aimX, aimY, -1);
+            s3Exit.NoCondition = true;
+            book.Add(s3Exit);              // [3] the exit move — back out the 1.5N/8E line from the deposit edge, the ramp runs during f936-954
+            var s3Thru = MoveRow(thruX, thruY, -1);
+            s3Thru.NoCondition = true;     // frame-floor row: the ABSOLUTE RequireFrame holds it until f955, position gates bypassed
+            s3Thru.RequireFrame = Settings.BlackrockSwTealMh12S3ThruFrame;
+            book.Add(s3Thru);              // [4] the move-thru past the MH site (calculated last leg); BOOK TERMINATES — the --brsmh12past driver snaps MOVE+BUILD before the site pass
+            desc = $"mineral={mineralTag} aim=({aimX:F2},{aimY:F2}) retFrame={Settings.BlackrockSwTealMh12S3ReturnFrame} thrFrame={Settings.BlackrockSwTealMh12S3ThruFrame} thru=({thruX:F2},{thruY:F2}) site=({site.X:F2},{site.Y:F2})";
+            return true;
+        }
+
+        // 14-T4 self-onboard (the 14:18 fix, OnboardTempDrone mirror —
+        // OnboardTempDrone is private build-manager machinery and the
+        // temp specs are exhausted by 13-T4's hatchling, so the
+        // pool-drone is [TEMP DRONE SKIP] and no assigned entry ever
+        // exists). The executor walks ASSIGNED workers only
+        // (BabySharkMiningManager's book loop iterates
+        // _mapData.AssignedWorkers[startIndex] and skips tags without a
+        // RuntimeWorkers entry), so the hatchling needs BOTH the team
+        // assignment entry (team-based lookups) and the
+        // AssignedWorkerDto record (the executor's list, one SA template
+        // target — owner 2026-12-11 16:43: 14-T4 starts as an "S" worker,
+        // role S4, replacing S3 as the SA pair) — all resolved from THIS
+        // game's map/assignment data, never hardcoded. Returns false
+        // (with the concrete missing data) instead of inventing a target.
+        private static bool TryOnboard14T4(Unit hatchling, int startIndex, List<AssignedWorkerDto> assigned, int frame)
+        {
+            if (hatchling == null || assigned == null)
+            {
+                Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={frame} 14-T4 self-onboard FAILED — {(assigned == null ? "no assigned list for this spawn" : "no hatchling unit")}");
+                return false;
+            }
+            var template = assigned
+                .SelectMany(worker => worker?.MiningTargets ?? new List<MiningTargetDto>())
+                .FirstOrDefault(candidate => string.Equals(candidate?.ResourceLabel, "SA", StringComparison.OrdinalIgnoreCase));
+            if (template == null)
+            {
+                Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={frame} 14-T4 self-onboard FAILED — no SA mining target template in assignments");
+                return false;
+            }
+            var teams = Globals.CurrentMapData?.TeamPatchAssignments?.ElementAtOrDefault(startIndex);
+            var team = teams?.FirstOrDefault(candidate => candidate?.Minerals?.Any(mineral =>
+                string.Equals(mineral?.FinalLabel, "SA", StringComparison.OrdinalIgnoreCase)) == true);
+            if (team == null)
+            {
+                Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={frame} 14-T4 self-onboard FAILED — no team assignment holds SA");
+                return false;
+            }
+            team.Workers.Add(new WorkerEntryDto
+            {
+                UnitTag = hatchling.Tag,
+                UnitType = hatchling.UnitType,
+                Position = new Vector2Dto(hatchling.Pos.X, hatchling.Pos.Y, hatchling.Pos.Z),
+                Label = "S4",
+                StartLabel = "S4",
+                FinalLabel = "S4",
+                FirstSeenFrame = frame,
+                FirstSeenPosition = new Vector2Dto(hatchling.Pos.X, hatchling.Pos.Y, hatchling.Pos.Z),
+                IsCompleted = true,
+                OrderAbilityIds = hatchling.Orders?.Select(o => (int)o.AbilityId).ToList() ?? new List<int>(),
+            });
+            var assignedWorker = new AssignedWorkerDto
+            {
+                UnitID = hatchling.Tag,
+                Role = "S4",
+                TownHallUnitID = template.TownHallUnitId,
+                CurrentXY = new Vector2Dto(hatchling.Pos.X, hatchling.Pos.Y, hatchling.Pos.Z),
+                Mti = 0,
+            };
+            assignedWorker.MiningTargets.Add(Clone14T4Target(template));
+            assigned.Add(assignedWorker);
+            Console.WriteLine($"[BLACKROCK-SW-TEAL STAY] frame={frame} 14-T4 self-onboarded tag={hatchling.Tag} role=S4 target=SA unit={template.ResourceUnitId} townhall={template.TownHallUnitId} (temp specs exhausted by 13-T4's hatchling)");
+            return true;
+        }
+
+        private static MiningTargetDto Clone14T4Target(MiningTargetDto source)
+        {
+            return new MiningTargetDto
+            {
+                ResourceLabel = source.ResourceLabel,
+                FromResourceLabel = source.FromResourceLabel,
+                ToResourceLabel = source.ToResourceLabel,
+                ResourceUnitId = source.ResourceUnitId,
+                TownHallUnitId = source.TownHallUnitId,
+                ResourcePosition = source.ResourcePosition,
+                FromHarvestPoint = source.FromHarvestPoint,
+                ToHarvestPoint = source.ToHarvestPoint,
+                HarvestPoint = source.HarvestPoint,
+                SmHarvestPoint = source.SmHarvestPoint,
+                ReturnPoint = source.ReturnPoint,
+                SmReturnPoint = source.SmReturnPoint,
+                IsSpeedMining = source.IsSpeedMining,
+                IsABSwitch = source.IsABSwitch,
+                IsInitialMineralAssignment = source.IsInitialMineralAssignment,
+            };
+        }
+
+        // 14-T4 SA pair book (owner spec 2026-12-11 16:43 "14-T4 Should
+        // replace S3 as the mining pair on SA ... should probably Start as
+        // an 'S' worker" — replaces the 14:06 TB-assignment book): the
+        // hatched pool-drone transits mineral-walk transparent to SA (the
+        // owner's f788 leg — thru T2, angled around TA), then runs the SA
+        // partner speed loop — AppendSpeedLoopTail's exact row shapes for
+        // SA (hf43 wait on SA's active harvester = S1's count -> queued
+        // flip -> distance return -> queued chain -> partner-trigger
+        // gather -> jump) with holdReturnForCargo TRUE (the stay7 law: a
+        // walking-in pair's return passes on the partner's count while
+        // this worker is still empty — RequireCargo is the engine-measured
+        // hold). The parked partner pounces when SA frees and the loop
+        // self-organizes into S1/14-T4 alternation, the seat S3 held.
+        // MovFrame/SmartFrame (the retired TB legs) are no longer read.
+        private static bool TryBuild14T4Book(IEnumerable<Unit> stayUnits, out List<WorkerInstruction> book, out string desc)
+        {
+            book = null;
+            desc = string.Empty;
+            var startIndex = Globals.CurrentStartIndex >= 0 ? Globals.CurrentStartIndex : Settings.CurrentSpawnIndex;
+            var saEntry = Globals.CurrentMapData?.OrderedMainMinerals?.ElementAtOrDefault(startIndex)?
+                .FirstOrDefault(m => m != null && string.Equals(m.FinalLabel, "SA", StringComparison.OrdinalIgnoreCase) && m.UnitTag != 0);
+            var liveSa = saEntry != null ? stayUnits.FirstOrDefault(u => u != null && u.Tag == saEntry.UnitTag) : null;
+            var liveHatch = stayUnits.FirstOrDefault(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_HATCHERY);
+            if (liveSa == null || liveHatch == null || liveHatch.Tag == 0)
+            {
+                return false;
+            }
+            var walkRow = GatherRow(liveSa.Tag, -1); // [0] the f788 mineral-walk transit to SA — transparent thru T2, angled around TA
+            walkRow.NoCondition = true;
+            walkRow.RequireFrame = Settings.BlackrockSwTeal14T4WalkFrame;
+            var (saRpX, saRpY) = HatcheryReturnPoint(saEntry.Position, new Vector2Dto(liveHatch.Pos.X, liveHatch.Pos.Y, liveHatch.Pos.Z));
+            var saUx = (double)(liveHatch.Pos.X - saEntry.Position.X);
+            var saUy = (double)(liveHatch.Pos.Y - saEntry.Position.Y);
+            var saLen = Math.Sqrt(saUx * saUx + saUy * saUy);
+            if (saLen < 1e-6)
+            {
+                return false;
+            }
+            var saDepth = Settings.BlackrockSwTealTaThruChainDepth;
+            var saLoopStart = 1; // the hf43 wait
+            var saFlip = MoveRow(saRpX, saRpY, -1);
+            saFlip.Queue = true;
+            saFlip.NoCondition = true;
+            var saRet = DistanceReturnRow(saEntry.UnitTag, Settings.BlackrockSwTealReturnDist);
+            saRet.RequireCargo = true; // the stay7 walking-in pair hold
+            var saChain = MoveRow(
+                (float)(saEntry.Position.X + saDepth * saUx / saLen),
+                (float)(saEntry.Position.Y + saDepth * saUy / saLen),
+                -1);
+            saChain.Queue = true;
+            saChain.NoCondition = true;
+            var saGather = DistanceGatherRow(saEntry.UnitTag, saEntry.Position.X, saEntry.Position.Y, saDepth + Settings.BlackrockSwTealGatherGateTol);
+            saGather.RequireHarvestFrames = Settings.BlackrockSwTealGatherHarvestFrames; // partner trigger: SA alternates S1/14-T4
+            book = new List<WorkerInstruction>
+            {
+                walkRow,
+                HarvestFramesWaitRow(saEntry.UnitTag, Settings.BlackrockSwTealFaceHarvestFrames),
+                saFlip,
+                saRet,
+                saChain,
+                saGather,
+                JumpRow(saLoopStart),
+            };
+            desc = $"sa={liveSa.Tag} walkFrame={Settings.BlackrockSwTeal14T4WalkFrame} rp=({saRpX:F2},{saRpY:F2}) chain=({saChain.LiteralX:F2},{saChain.LiteralY:F2}) — SA partner loop (S3's seat)";
+            return true;
+        }
+
+        // --brss2ta (owner spec 2026-12-10 17:45): S2's TA transfer book.
+        // The caller latches the SB PICKUP EDGE (S2 carrying, ≤2.5u from SB —
+        // "S2 flips on SB"); the previous mid-return latch caught S2 EMPTY
+        // (its load was already deposited), the SB re-trip never engaged, and
+        // the M42 walk fired empty — the RequireCargo return row then held
+        // (the brs_pool388c law) for an 878-frame runaway (f903->f1819,
+        // brs_pool13_mh12_s2ta_bank220). Measured on the fix1 trace: a raw
+        // gather order does NOT force a deposit — S2's buff stayed on from
+        // f908 to f2619 while it walked the M42 leg CARRYING (a carrying
+        // worker walks to the target mineral holding its cargo; only on
+        // arrival, unable to harvest, does the engine re-plan a return).
+        // The book is therefore the owner's original shape minus the SB
+        // re-trip:
+        //   [0] mineral walk to M42 (NoCondition SMART — the 16-T4G walk row),
+        //       fired carrying — transparent through the TA return stream;
+        //   [1] east-of-TA-returners release (owner 06:25 gate verbatim) —
+        //       the walk stays live while it holds;
+        //   [2] return-asap RequireCargo — deposits from wherever the walk
+        //       released it (the raw-gather walk kept the cargo, so the gate
+        //       passes);
+        //   [3] plain Wait — no gates: passes on the cargo-handoff edge (the
+        //       deposit frame);
+        //   [4] stage MOVE — one-shot NoCondition, fires on the deposit-edge
+        //       pass; parks S2 EAST of the TA->hatchery corridor (the
+        //       deposit-landing side — never crosses T1's return stream,
+        //       the fix5 move-death law);
+        //   [5] stage-position hold — the anchor recipe (TargetId=0 +
+        //       RequireHarvestFrames=0): ONLY the position clause can pass,
+        //       so the deposit-frame cascade can not spend the gate before
+        //       S2's body is in position (the fix5 cascade law);
+        //   [6] TA-free release — HarvestReleaseGate FREE-ONLY: passes ONLY
+        //       when TA has no active harvester (T1's flip). The default
+        //       gate's 32-frame accumulated clause fires ~33f before the
+        //       flip — inside the owner's >15-frames-remaining SMART=wander
+        //       ban (2026-12-07 13:43). Measured free window ~35f;
+        //   [7] the pounce — q=false SMART ~2u at the free-frame: a raw
+        //       gather walks in transparent (the f916 M42-walk law) and
+        //       lands ~8-9f into the free window — the fix1-proven parking
+        //       arrival (f2700 = flip+8). An occupied-face arrival bounces
+        //       to a free mineral (fix3 f1098, fix4 f1165 — both to SB);
+        //   [8] the T2-switch first-cycle anchor (taStay block verbatim) —
+        //       holds the hfWait until S2 is at TA's stand (the hfWait reads
+        //       TA's ACTIVE harvester — a partner mid-harvest — and would
+        //       cascade the flip rows during the inbound walk without it);
+        //   [9..14] the champion TA speed-mine loop (hf43 -> queued flip move
+        //       -> distance return -> queued chain -> distance gather), jump
+        //       back to [9].
+        // Null when SB/TA/M42/the hatchery can't be resolved from THIS
+        // game's live data — the caller retries next frame (the TrySeed
+        // contract).
+        private static bool TryBuildS2TaBook(IEnumerable<Unit> stayUnits, ulong workerTag, OrderedMineral sbEntry, out List<WorkerInstruction> book, out string desc)
+        {
+            book = null;
+            desc = string.Empty;
+            var liveSb = sbEntry != null ? stayUnits.FirstOrDefault(u => u != null && u.Tag == sbEntry.UnitTag) : null;
+            var startIndex = Globals.CurrentStartIndex >= 0 ? Globals.CurrentStartIndex : Settings.CurrentSpawnIndex;
+            var taEntry = Globals.CurrentMapData?.OrderedMainMinerals?.ElementAtOrDefault(startIndex)?
+                .FirstOrDefault(m => m != null && string.Equals(m.FinalLabel, "TA", StringComparison.OrdinalIgnoreCase) && m.UnitTag != 0);
+            var liveTa = taEntry != null ? stayUnits.FirstOrDefault(u => u != null && u.Tag == taEntry.UnitTag) : null;
+            var liveHatch = stayUnits.FirstOrDefault(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_HATCHERY);
+            // The M42 walk anchor — the same ExpansionMineralLabels lookup as
+            // the 16-T4G books (the walk target, resolved live by position).
+            var m42Entry = (Globals.CurrentMapData?.ExpansionMineralLabels ?? new Dictionary<string, string>())
+                .FirstOrDefault(kvp => string.Equals(kvp.Value, "M42-E12", StringComparison.OrdinalIgnoreCase));
+            var m42Parts = m42Entry.Key?.Split(',');
+            float m42X = 0, m42Y = 0;
+            var m42PosOk = m42Parts != null && m42Parts.Length == 3
+                && float.TryParse(m42Parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out m42X)
+                && float.TryParse(m42Parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out m42Y);
+            var liveM42 = m42PosOk
+                ? stayUnits.FirstOrDefault(u => u != null && u.Alliance == Alliance.Neutral && u.Tag != 0 && IsMineralFieldType(u.UnitType)
+                    && Math.Abs(u.Pos.X - m42X) <= 0.5f && Math.Abs(u.Pos.Y - m42Y) <= 0.5f)
+                : null;
+            if (liveSb == null || liveTa == null || liveHatch == null || liveHatch.Tag == 0 || liveM42 == null || workerTag == 0)
+            {
+                return false;
+            }
+
+            var hatchDto = new Vector2Dto(liveHatch.Pos.X, liveHatch.Pos.Y, liveHatch.Pos.Z);
+            var (taRpX, taRpY) = HatcheryReturnPoint(taEntry.Position, hatchDto);
+            // TA chain point — the taStay loop geometry verbatim (direction
+            // TA->hatchery, TaThruChainDepth @ TaThruDeg).
+            var taUx = (double)(hatchDto.X - taEntry.Position.X);
+            var taUy = (double)(hatchDto.Y - taEntry.Position.Y);
+            var taULen = Math.Sqrt(taUx * taUx + taUy * taUy);
+            if (taULen < 1e-6)
+            {
+                return false;
+            }
+            var taTheta = Settings.BlackrockSwTealTaThruDeg * Math.PI / 180.0;
+            var taChainX = (float)(taEntry.Position.X + Settings.BlackrockSwTealTaThruChainDepth * (taUx / taULen * Math.Cos(taTheta) - taUy / taULen * Math.Sin(taTheta)));
+            var taChainY = (float)(taEntry.Position.Y + Settings.BlackrockSwTealTaThruChainDepth * (taUx / taULen * Math.Sin(taTheta) + taUy / taULen * Math.Cos(taTheta)));
+
+            book = new List<WorkerInstruction>
+            {
+                GatherRow(liveM42.Tag, -1), // [0] mineral walk to M42, fired CARRYING on the SB pickup edge — a raw gather order keeps the cargo (the fix1 trace: buff on f908->f2619), so the walk is transparent through the TA return stream while S2 still holds the SB load (the owner's collision-avoidance return leg)
+            };
+            book.Add(new WorkerInstruction // [1] east-of-TA-returners release (owner 06:25 gate verbatim) — S2 is still carrying when it passes the return stream
+            {
+                InstructionSet = Set,
+                Command = WorkerInstructionCommand.Wait,
+                TargetId = taEntry.UnitTag,
+                EastOfReturnersGate = true,
+                EastOfReturnersMineralTag = taEntry.UnitTag,
+                PositionTolerance = 0f,
+            });
+            var s2Ret = ReturnRow(sbEntry.UnitTag, -1); // [2] return-asap from wherever the walk released it — RequireCargo passes because the raw-gather walk never deposited
+            s2Ret.RequireCargo = true;
+            book.Add(s2Ret);
+            book.Add(new WorkerInstruction // [3] deposit-edge release — no gates, so the cargo-handoff edge (CargoReturned) is the only pass and it fires the deposit frame
+            {
+                InstructionSet = Set,
+                Command = WorkerInstructionCommand.Wait,
+                PositionTolerance = 0f,
+            });
+            // [4] stage MOVE — one-shot NoCondition, fires on the deposit-edge
+            // pass; the stage point is EAST of the TA->hatchery corridor (the
+            // deposit-landing side) so the walk from the deposit landing never
+            // crosses T1's return stream (fix5: the west stage path crossed
+            // it, T1 resumed at the face in S2's path, and the move died 1.2u
+            // short at f1088 — the book then sat 0.02u outside the anchor
+            // tolerance for 4200 frames).
+            var s2Stage = MoveRow(
+                (float)(taEntry.Position.X + S2TaStageDistance * taUy / taULen),
+                (float)(taEntry.Position.Y - S2TaStageDistance * taUx / taULen),
+                -1);
+            s2Stage.NoCondition = true;
+            book.Add(s2Stage);
+            book.Add(new WorkerInstruction // [5] stage-position hold — the anchor recipe verbatim: TargetId=0 keeps the harvest-frames clause inert (TargetId != 0 is required for that clause), RequireHarvestFrames=0 makes this a GATED wait so the deposit-frame cargo edge can't leak it, PositionTolerance is the ONLY pass. Fix5 died without this row: the NoCondition MOVE is fire-and-forget, so the book consumed the gate and the pounce ON the deposit frame (TA happened to be free) and the gate's pass was spent before S2's body was in position.
+            {
+                InstructionSet = Set,
+                Command = WorkerInstructionCommand.Wait,
+                LiteralX = s2Stage.LiteralX,
+                LiteralY = s2Stage.LiteralY,
+                PositionTolerance = 0.35f,
+                RequireHarvestFrames = 0, // inert (TargetId=0) — gated-wait status only
+            });
+            book.Add(new WorkerInstruction // [6] TA-free release — FREE-ONLY: passes ONLY when TA has no active harvester (T1's flip, or T1 mid-return). The default gate's 32-frame accumulated clause would fire ~33f before the flip — inside the owner's >15-frames-remaining SMART=wander ban (2026-12-07 13:43). Fix5 trace: T1 solo harvest ~65f, free window ~35f.
+            {
+                InstructionSet = Set,
+                Command = WorkerInstructionCommand.Wait,
+                TargetId = taEntry.UnitTag,
+                HarvestReleaseGate = true,
+                HarvestReleaseFreeOnly = true,
+                PositionTolerance = 0f, // gate-only wait: never the position clause, never the cargo-handoff edge (gated waits are excluded from it)
+            });
+            book.Add(GatherRow(taEntry.UnitTag, -1)); // [7] the pounce — q=false SMART ~2u at the free-frame; a raw gather walks in transparent (the f916 M42-walk law, immune to the corridor collisions that killed the fix5 plain MOVE) and lands ~8-9f into the ~35f free window — the fix1-proven parking arrival (f2700 = flip+8). Occupied-face arrivals bounce to a free mineral (fix3 f1098, fix4 f1165 — both to SB); the fix2 QUEUED long walk died behind the book's own q=false return.
+            book.Add(new WorkerInstruction // [8] first-cycle anchor — hold until S2 is at TA's stand
+            {
+                InstructionSet = Set,
+                Command = WorkerInstructionCommand.Wait,
+                LiteralX = (float)(taEntry.Position.X + 0.35 * taUx / taULen),
+                LiteralY = (float)(taEntry.Position.Y + 0.35 * taUy / taULen),
+                PositionTolerance = 0.6f,
+                RequireHarvestFrames = 0, // inert — makes this a GATED wait so the cargo-handoff edge can't leak it
+            });
+            var s2LoopStart = book.Count;
+            book.Add(HarvestFramesWaitRow(taEntry.UnitTag, Settings.BlackrockSwTealFaceHarvestFrames)); // [9] TA loop start
+            var s2Flip = MoveRow(taRpX, taRpY, -1);
+            s2Flip.Queue = true;
+            s2Flip.NoCondition = true;
+            book.Add(s2Flip); // [10] queued flip move
+            book.Add(DistanceReturnRow(taEntry.UnitTag, Settings.BlackrockSwTealReturnDist)); // [11]
+            var s2Chain = MoveRow(taChainX, taChainY, -1);
+            s2Chain.Queue = true;
+            s2Chain.NoCondition = true;
+            book.Add(s2Chain); // [12] queued chain move-thru
+            var s2Gather = DistanceGatherRow(taEntry.UnitTag, taEntry.Position.X, taEntry.Position.Y, Settings.BlackrockSwTealTaThruChainDepth + Settings.BlackrockSwTealGatherGateTol); // [13]
+            s2Gather.RequireHarvestFrames = Settings.BlackrockSwTealGatherHarvestFrames; // the champion NoDecel partner-walk trigger
+            book.Add(s2Gather);
+            book.Add(JumpRow(s2LoopStart)); // [14]
+            desc = $"M42 walk={liveM42.Tag} (carrying — raw gather keeps the cargo) x-east-of-TA-returners -> return-asap -> deposit-edge -> stage=({s2Stage.LiteralX:F2},{s2Stage.LiteralY:F2}) -> pos-hold -> TA-free gate -> pounce TA={liveTa.Tag} (q=false) -> anchor+loop TArp=({taRpX:F2},{taRpY:F2}) chain=({taChainX:F2},{taChainY:F2}) hf{Settings.BlackrockSwTealFaceHarvestFrames}";
             return true;
         }
 

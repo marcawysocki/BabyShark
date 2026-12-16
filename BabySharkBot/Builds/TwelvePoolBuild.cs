@@ -180,6 +180,9 @@ namespace BabySharkBot.Builds
             // a second overlord exists so 15-B4 can morph (11 + 3 temps + the
             // trick drone = 15 workers — "one extra worker"). On a failed trick
             // (Done without MorphBegun) fall back to the plain 14 target.
+            // (Unaffected by the 2026-12-12 Blackrock 15-B4 rule — that
+            // scoping is build-order-gated in OnboardNewTempDrones and never
+            // touches this Magannatha build order.)
             if (Settings.IsMagannatha5x5Rotation
                 && (_poolUnderConstruction || _poolCompleted))
             {

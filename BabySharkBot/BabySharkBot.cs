@@ -95,7 +95,23 @@ namespace BabySharkBot
             // observation build — production schedule only, zero worker
             // commands (the command sources are gated on
             // Settings.NaturalObservationMode inside the managers).
-            buildManager.SetBuild(Settings.BlackrockSwTealBuildMode
+            buildManager.SetBuild(Settings.BlackrockSwTealOpeningS3MhSteadyOvlMode
+                ? new BabySharkBot.Builds.BlackrockSwTealOpeningS3MhSteadyOvlBuild(_defaultBot)
+                : Settings.BlackrockSwTealOpeningS3MhSteadyMode
+                ? new BabySharkBot.Builds.BlackrockSwTealOpeningS3MhSteadyBuild(_defaultBot)
+                : Settings.BlackrockSwTealOpeningS3MhWorker1083Mode
+                ? new BabySharkBot.Builds.BlackrockSwTealOpeningS3MhWorker1083Build(_defaultBot)
+                : Settings.BlackrockSwTealOpeningS3MhMode
+                ? new BabySharkBot.Builds.BlackrockSwTealOpeningS3MhBuild(_defaultBot)
+                : Settings.BlackrockSwTealPoolDroneMode
+                ? new BabySharkBot.Builds.BlackrockSwTealT1PastEggPoolDroneBuild(_defaultBot)
+                : Settings.BlackrockSwTealT1PastEggMode
+                ? new BabySharkBot.Builds.BlackrockSwTealT1PastEggBuild(_defaultBot)
+                : Settings.BlackrockSwTealDrone150Mode
+                ? new BabySharkBot.Builds.BlackrockSwTealDrone150Build(_defaultBot)
+                : Settings.BlackrockSwTealOpeningMode
+                ? new BabySharkBot.Builds.BlackrockSwTealOpeningBuild(_defaultBot)
+                : Settings.BlackrockSwTealBuildMode
                 ? new BabySharkBot.Builds.BlackrockSwTealBuild(_defaultBot)
                 : Settings.StairStepBuildMode
                 ? new BabySharkBot.Builds.MagannathaSeStairStepBuild(_defaultBot)

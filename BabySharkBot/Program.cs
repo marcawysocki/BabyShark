@@ -324,7 +324,142 @@ namespace BabySharkBot
                 Settings.Flip68BuildMode = true;
                 Console.WriteLine("BLACKROCKSWTEAL ENABLED - BlackrockSwTealBuild selected (implies flip68build)");
             }
-            // --brswalk=XX (owner spec 2026-11-30 15:33): sweep T1's opening
+            // --brsopening (owner spec 2026-12-12 02:05/02:19, the SIMPLE
+            // BOOK): the opening build order as ONE frame-0 command list —
+            // the 42-flag pile replaced by inline constants in the build
+            // class. Implies --blackrockswteal (manager gates + canon role
+            // labels) + --flip68build.
+            if (args.Any(a => string.Equals(a, "--brsopening", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealOpeningMode = true;
+                Settings.BlackrockSwTealBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("BLACKROCKSWTEAL OPENING ENABLED - BlackrockSwTealOpeningBuild selected (implies blackrockswteal + flip68build)");
+            }
+            // --brsdrone150 (owner spec 2026-12-12 14:56 — the T1-pool
+            // variant was "way too early"): copy the T3 version + a SECOND
+            // drone morph at the first frame >= f150 with bank >= 50. A NEW
+            // build order class (BlackrockSwTealDrone150Build), not a flag
+            // on the opening build. Implies --brsopening (its manager
+            // gates/labels key on OpeningMode) + --blackrockswteal +
+            // --flip68build.
+            if (args.Any(a => string.Equals(a, "--brsdrone150", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealDrone150Mode = true;
+                Settings.BlackrockSwTealOpeningMode = true;
+                Settings.BlackrockSwTealBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("BLACKROCKSWTEAL DRONE150 ENABLED - BlackrockSwTealDrone150Build selected (implies brsopening + blackrockswteal + flip68build)");
+            }
+            // --brst1pastegg (owner spec 2026-12-12 "F2 thru 6 Check T1's
+            // Position ... only when T1 is past the Egg center with it's
+            // center Then issue a Move"): the champion opening with W3's
+            // fixed f3 MOVE replaced by the dynamic past-egg move. A NEW
+            // build order class (BlackrockSwTealT1PastEggBuild), not a flag
+            // on the opening build. Implies --brsopening (its manager
+            // gates/labels key on OpeningMode) + --blackrockswteal +
+            // --flip68build.
+            if (args.Any(a => string.Equals(a, "--brst1pastegg", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealT1PastEggMode = true;
+                Settings.BlackrockSwTealOpeningMode = true;
+                Settings.BlackrockSwTealBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("BLACKROCKSWTEAL T1PASTEGG ENABLED - BlackrockSwTealT1PastEggBuild selected (implies brsopening + blackrockswteal + flip68build)");
+            }
+            // --brspooldrone (owner spec 2026-12-12 17:54 "give me a second
+            // egg at 50 after the pool starts"): the T1PastEgg variant + a
+            // second drone morph the first frame the Spawning Pool is
+            // observed with bank >= 50. A NEW build order class
+            // (BlackrockSwTealT1PastEggPoolDroneBuild), not a flag on the
+            // old one. Implies --brst1pastegg + --brsopening +
+            // --blackrockswteal + --flip68build.
+            if (args.Any(a => string.Equals(a, "--brspooldrone", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealPoolDroneMode = true;
+                Settings.BlackrockSwTealT1PastEggMode = true;
+                Settings.BlackrockSwTealOpeningMode = true;
+                Settings.BlackrockSwTealBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("BLACKROCKSWTEAL POOLDRONE ENABLED - BlackrockSwTealT1PastEggPoolDroneBuild selected (implies brst1pastegg + brsopening + blackrockswteal + flip68build)");
+            }
+            // --brsopenings3mh (owner specs 2026-12-11 10:23/10:41/11:13/
+            // 13:02, ported 2026-12-12 21:24 "build it"): the champion
+            // opening + S3 builds the Macro Hatchery — once the pool is
+            // observed and the bank re-armed to >= 170, S3's next SA
+            // pickup edge takes the MH run book (carry move to hatch+
+            // 8E/1.5N -> return +33 -> exit -> thru past the site +55 ->
+            // run-in MOVE -> 300 bank -> queued BUILD_HATCHERY at the
+            // verified snap) + the pool-start second drone (owner 13:02).
+            // A NEW build order class (BlackrockSwTealOpeningS3MhBuild), not
+            // a flag on the old one. Implies --brsopening +
+            // --blackrockswteal + --flip68build.
+            if (args.Any(a => string.Equals(a, "--brsopenings3mh", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealOpeningS3MhMode = true;
+                Settings.BlackrockSwTealOpeningMode = true;
+                Settings.BlackrockSwTealBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("BLACKROCKSWTEAL OPENING S3 MH ENABLED - BlackrockSwTealOpeningS3MhBuild selected (implies brsopening + blackrockswteal + flip68build)");
+            }
+            // --brsworker1083 (owner spec 2026-12-13 16:28 "around frame
+            // 1083 at 50 bank add a worker, morph a new egg" — owner
+            // screenshot: f1083, bank 50, supply 12/14): the S3 MH build
+            // verbatim + one more drone morph at the first frame >= f1083
+            // with bank >= 50. A NEW build order class
+            // (BlackrockSwTealOpeningS3MhWorker1083Build), not a flag on
+            // the old one. Implies --brsopenings3mh + --brsopening +
+            // --blackrockswteal + --flip68build.
+            if (args.Any(a => string.Equals(a, "--brsworker1083", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealOpeningS3MhWorker1083Mode = true;
+                Settings.BlackrockSwTealOpeningS3MhMode = true;
+                Settings.BlackrockSwTealOpeningMode = true;
+                Settings.BlackrockSwTealBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("BLACKROCKSWTEAL OPENING S3 MH WORKER 1083 ENABLED - BlackrockSwTealOpeningS3MhWorker1083Build selected (implies brsopenings3mh + brsopening + blackrockswteal + flip68build)");
+            }
+            // --brsopenings3mhsteady (owner law 2026-12-13 18:01 "Once the
+            // Hatchery Starts the book end"): the Worker1083 build verbatim
+            // + the MH-start steady-state rebook — the frame a self
+            // ZERG_HATCHERY with BuildProgress < 1 is observed (the Macro
+            // Hatchery morphing), every remaining worker's opening book is
+            // REPLACED by its steady-state speed-mining book (the pounce +
+            // the exact champion loop for its seat) so no worker ever sits
+            // under default engine control after the opening book ends.
+            // A NEW build order class (BlackrockSwTealOpeningS3MhSteadyBuild),
+            // not a flag on the old one. Implies --brsworker1083 +
+            // --brsopenings3mh + --brsopening + --blackrockswteal +
+            // --flip68build.
+            if (args.Any(a => string.Equals(a, "--brsopenings3mhsteady", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealOpeningS3MhSteadyMode = true;
+                Settings.BlackrockSwTealOpeningS3MhWorker1083Mode = true;
+                Settings.BlackrockSwTealOpeningS3MhMode = true;
+                Settings.BlackrockSwTealOpeningMode = true;
+                Settings.BlackrockSwTealBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("BLACKROCKSWTEAL OPENING S3 MH STEADY ENABLED - BlackrockSwTealOpeningS3MhSteadyBuild selected (implies brsworker1083 + brsopenings3mh + brsopening + blackrockswteal + flip68build)");
+            }
+            // --brsopenings3mhsteadyovl (owner spec 2026-12-15 16:38 "at 100
+            // bank, around f1286 morph an overlord"): the S3MhSteady build
+            // verbatim + one overlord morph — TRAIN_OVERLORD at the first
+            // frame >= f1286 with bank >= 100 and a live larva, one-shot.
+            // A NEW build order class (BlackrockSwTealOpeningS3MhSteadyOvlBuild),
+            // not a flag on the old one. Implies --brsopenings3mhsteady +
+            // --brsworker1083 + --brsopenings3mh + --brsopening +
+            // --blackrockswteal + --flip68build.
+            if (args.Any(a => string.Equals(a, "--brsopenings3mhsteadyovl", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealOpeningS3MhSteadyOvlMode = true;
+                Settings.BlackrockSwTealOpeningS3MhSteadyMode = true;
+                Settings.BlackrockSwTealOpeningS3MhWorker1083Mode = true;
+                Settings.BlackrockSwTealOpeningS3MhMode = true;
+                Settings.BlackrockSwTealOpeningMode = true;
+                Settings.BlackrockSwTealBuildMode = true;
+                Settings.Flip68BuildMode = true;
+                Console.WriteLine("BLACKROCKSWTEAL OPENING S3 MH STEADY OVL ENABLED - BlackrockSwTealOpeningS3MhSteadyOvlBuild selected (implies brsopenings3mhsteady + brsworker1083 + brsopenings3mh + brsopening + blackrockswteal + flip68build)");
+            }
             // mineral-walk mineral (SA/SB/BB/BA/YB/YA) against T2's hatchery
             // hug at 2u east of H1. TA added 2026-12-03 19:06 (owner report:
             // after the re-role, T1=W3 must arrive TA at f15 like the T3
@@ -708,6 +843,148 @@ namespace BabySharkBot
             {
                 Settings.BlackrockSwTealT4Gas = true;
                 Console.WriteLine("BRST4GAS ENABLED — the drone-first drone mines TB once then builds a plain extractor on VB");
+            }
+            if (args.Any(a => string.Equals(a, "--brsmhprobe", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.MacroHatcherySiteProbe = true;
+                Console.WriteLine("BRSMHPROBE ENABLED — the macro-hatchery build row probes .5-grid cells nearest-first around the raw owner point until the game accepts one");
+            }
+            if (args.Any(a => string.Equals(a, "--brsmh12", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealMh12 = true;
+                Console.WriteLine("BRSMH12 ENABLED — Pool13-MH12: no post-pool overlord/drones; the first TA miner past the bank gate runs the pool-builder legs at the macro hatchery site");
+            }
+            var brsMh12BankArg = args.FirstOrDefault(a => a.StartsWith("--brsmh12bank=", StringComparison.OrdinalIgnoreCase));
+            if (brsMh12BankArg != null && int.TryParse(brsMh12BankArg.Substring("--brsmh12bank=".Length), out var brsMh12Bank) && brsMh12Bank >= 0)
+            {
+                Settings.BlackrockSwTealMh12Bank = brsMh12Bank;
+                Console.WriteLine($"BRSMH12BANK ENABLED — macro hatchery builder departs once bank reaches {brsMh12Bank}");
+            }
+            var brsMh12BuildBankArg = args.FirstOrDefault(a => a.StartsWith("--brsmh12buildbank=", StringComparison.OrdinalIgnoreCase));
+            if (brsMh12BuildBankArg != null && int.TryParse(brsMh12BuildBankArg.Substring("--brsmh12buildbank=".Length), out var brsMh12BuildBank) && brsMh12BuildBank > 0)
+            {
+                Settings.BlackrockSwTealMh12BuildBank = brsMh12BuildBank;
+                Console.WriteLine($"BRSMH12BUILDBANK ENABLED — macro hatchery build fires once bank reaches {brsMh12BuildBank} at the site");
+            }
+            var brsMh12ThruDepthArg = args.FirstOrDefault(a => a.StartsWith("--brsmh12thrudepth=", StringComparison.OrdinalIgnoreCase));
+            if (brsMh12ThruDepthArg != null && float.TryParse(brsMh12ThruDepthArg.Substring("--brsmh12thrudepth=".Length), NumberStyles.Float, CultureInfo.InvariantCulture, out var brsMh12ThruDepth) && brsMh12ThruDepth > 0)
+            {
+                Settings.BlackrockSwTealMh12ThruDepth = brsMh12ThruDepth;
+                Console.WriteLine($"BRSMH12THRUDEPTH ENABLED — macro hatchery move-thru point {brsMh12ThruDepth}u past the site");
+            }
+            if (args.Any(a => string.Equals(a, "--brsmh12past", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealMh12Past = true;
+                Console.WriteLine("BRSMH12PAST ENABLED — the run terminates at the deep thru; a per-frame driver fires MOVE one frame before the site pass, then the chained BUILD");
+            }
+            if (args.Any(a => string.Equals(a, "--brss2ta", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealS2Ta = true;
+                Console.WriteLine("BRSS2TA ENABLED — S2 replaces the departed Teal builder (M42-walk return leg, mineral-walk harvest leg to TA); post-MH drone@50 -> overlord@100 -> drones until pool -> zerglings");
+            }
+            if (args.Any(a => string.Equals(a, "--brsmh12b1", StringComparison.OrdinalIgnoreCase)))
+            {
+                Settings.BlackrockSwTealMh12B1 = true;
+                Console.WriteLine("BRSMH12B1 ENABLED — B1 macro-hatchery builder champion test (5u-north tangent, apex return, 6N/3W exit, move-thru; past driver snaps)");
+            }
+            var brsMh12B1FromArg = args.FirstOrDefault(a => a.StartsWith("--brsmh12b1from=", StringComparison.OrdinalIgnoreCase));
+            if (brsMh12B1FromArg != null && int.TryParse(brsMh12B1FromArg.Substring("--brsmh12b1from=".Length), out var brsMh12B1From) && brsMh12B1From >= 0)
+            {
+                Settings.BlackrockSwTealMh12B1From = brsMh12B1From;
+                Console.WriteLine($"BRSMH12B1FROM ENABLED — B1 latch frame floor {brsMh12B1From}");
+            }
+            var brsMh12B1AimNorthArg = args.FirstOrDefault(a => a.StartsWith("--brsmh12b1aimn=", StringComparison.OrdinalIgnoreCase));
+            if (brsMh12B1AimNorthArg != null && float.TryParse(brsMh12B1AimNorthArg.Substring("--brsmh12b1aimn=".Length), NumberStyles.Float, CultureInfo.InvariantCulture, out var brsMh12B1AimNorth) && brsMh12B1AimNorth > 0)
+            {
+                Settings.BlackrockSwTealMh12B1AimNorth = brsMh12B1AimNorth;
+                Console.WriteLine($"BRSMH12B1AIMN ENABLED — B1 tangent aim north depth {brsMh12B1AimNorth}u");
+            }
+            var brsMh12B1RetFrameArg = args.FirstOrDefault(a => a.StartsWith("--brsmh12b1retframe=", StringComparison.OrdinalIgnoreCase));
+            if (brsMh12B1RetFrameArg != null && int.TryParse(brsMh12B1RetFrameArg.Substring("--brsmh12b1retframe=".Length), out var brsMh12B1RetFrame) && brsMh12B1RetFrame >= 0)
+            {
+                Settings.BlackrockSwTealMh12B1ReturnFrame = brsMh12B1RetFrame;
+                Console.WriteLine($"BRSMH12B1RETFRAME ENABLED — B1 SMART return cargo at absolute frame {brsMh12B1RetFrame}");
+            }
+            var brsMh12B1ExitEArg = args.FirstOrDefault(a => a.StartsWith("--brsmh12b1exite=", StringComparison.OrdinalIgnoreCase));
+            if (brsMh12B1ExitEArg != null && float.TryParse(brsMh12B1ExitEArg.Substring("--brsmh12b1exite=".Length), NumberStyles.Float, CultureInfo.InvariantCulture, out var brsMh12B1ExitE))
+            {
+                Settings.BlackrockSwTealMh12B1ExitEast = brsMh12B1ExitE;
+                Console.WriteLine($"BRSMH12B1EXITE ENABLED — B1 exit aim {brsMh12B1ExitE}u east of the hatchery");
+            }
+            var brsMh12B1ExitNArg = args.FirstOrDefault(a => a.StartsWith("--brsmh12b1exitn=", StringComparison.OrdinalIgnoreCase));
+            if (brsMh12B1ExitNArg != null && float.TryParse(brsMh12B1ExitNArg.Substring("--brsmh12b1exitn=".Length), NumberStyles.Float, CultureInfo.InvariantCulture, out var brsMh12B1ExitN))
+            {
+                Settings.BlackrockSwTealMh12B1ExitNorth = brsMh12B1ExitN;
+                Console.WriteLine($"BRSMH12B1EXITN ENABLED — B1 exit aim {brsMh12B1ExitN}u north of the hatchery");
+            }
+            var brsMh12B1ThrFrameArg = args.FirstOrDefault(a => a.StartsWith("--brsmh12b1thrframe=", StringComparison.OrdinalIgnoreCase));
+            if (brsMh12B1ThrFrameArg != null && int.TryParse(brsMh12B1ThrFrameArg.Substring("--brsmh12b1thrframe=".Length), out var brsMh12B1ThrFrame) && brsMh12B1ThrFrame >= 0)
+            {
+                Settings.BlackrockSwTealMh12B1ThruFrame = brsMh12B1ThrFrame;
+                Console.WriteLine($"BRSMH12B1THRFRAME ENABLED — B1 move-thru at absolute frame {brsMh12B1ThrFrame}");
+            }
+            if (args.Contains("--brsmh12s3", StringComparer.OrdinalIgnoreCase))
+            {
+                Settings.BlackrockSwTealMh12S3 = true;
+                Console.WriteLine("BRSMH12S3 ENABLED — S3 macro-hatchery builder champion test step 1 (move 8 East of the hatchery on the f900-area flip)");
+            }
+            var brsMh12S3FromArg = args.FirstOrDefault(a => a.StartsWith("--brsmh12s3from=", StringComparison.OrdinalIgnoreCase));
+            if (brsMh12S3FromArg != null && int.TryParse(brsMh12S3FromArg.Substring("--brsmh12s3from=".Length), out var brsMh12S3From) && brsMh12S3From >= 0)
+            {
+                Settings.BlackrockSwTealMh12S3From = brsMh12S3From;
+                Console.WriteLine($"BRSMH12S3FROM ENABLED — S3 latch frame floor {brsMh12S3From}");
+            }
+            var brsMh12S3EastArg = args.FirstOrDefault(a => a.StartsWith("--brsmh12s3east=", StringComparison.OrdinalIgnoreCase));
+            if (brsMh12S3EastArg != null && float.TryParse(brsMh12S3EastArg.Substring("--brsmh12s3east=".Length), NumberStyles.Float, CultureInfo.InvariantCulture, out var brsMh12S3East) && brsMh12S3East > 0)
+            {
+                Settings.BlackrockSwTealMh12S3East = brsMh12S3East;
+                Console.WriteLine($"BRSMH12S3EAST ENABLED — S3 step-1 aim {brsMh12S3East}u east of the hatchery");
+            }
+            var brsMh12S3NorthArg = args.FirstOrDefault(a => a.StartsWith("--brsmh12s3north=", StringComparison.OrdinalIgnoreCase));
+            if (brsMh12S3NorthArg != null && float.TryParse(brsMh12S3NorthArg.Substring("--brsmh12s3north=".Length), NumberStyles.Float, CultureInfo.InvariantCulture, out var brsMh12S3North))
+            {
+                Settings.BlackrockSwTealMh12S3North = brsMh12S3North;
+                Console.WriteLine($"BRSMH12S3NORTH ENABLED — S3 step-1 aim {brsMh12S3North}u north of the hatchery");
+            }
+            var brsMh12S3RetFrameArg = args.FirstOrDefault(a => a.StartsWith("--brsmh12s3retframe=", StringComparison.OrdinalIgnoreCase));
+            if (brsMh12S3RetFrameArg != null && int.TryParse(brsMh12S3RetFrameArg.Substring("--brsmh12s3retframe=".Length), out var brsMh12S3RetFrame) && brsMh12S3RetFrame >= 0)
+            {
+                Settings.BlackrockSwTealMh12S3ReturnFrame = brsMh12S3RetFrame;
+                Console.WriteLine($"BRSMH12S3RETFRAME ENABLED — S3 SMART return cargo at absolute frame {brsMh12S3RetFrame}");
+            }
+            var brsMh12S3ThrFrameArg = args.FirstOrDefault(a => a.StartsWith("--brsmh12s3thrframe=", StringComparison.OrdinalIgnoreCase));
+            if (brsMh12S3ThrFrameArg != null && int.TryParse(brsMh12S3ThrFrameArg.Substring("--brsmh12s3thrframe=".Length), out var brsMh12S3ThrFrame) && brsMh12S3ThrFrame >= 0)
+            {
+                Settings.BlackrockSwTealMh12S3ThruFrame = brsMh12S3ThrFrame;
+                Console.WriteLine($"BRSMH12S3THRFRAME ENABLED — S3 move-thru at absolute frame {brsMh12S3ThrFrame}");
+            }
+            if (args.Contains("--brsmh12pooldrone", StringComparer.OrdinalIgnoreCase))
+            {
+                Settings.BlackrockSwTealMh12PoolDrone = true;
+                Console.WriteLine("BRSMH12POOLDRONE ENABLED — a drone morphs at the first bank>=50 after the pool starts (MH12)");
+            }
+            if (args.Contains("--brsmh12pooldroneearly", StringComparer.OrdinalIgnoreCase))
+            {
+                Settings.BlackrockSwTealMh12PoolDroneEarly = true;
+                Console.WriteLine("BRSMH12POOLDRONEEARLY ENABLED — pool-drone gate is _stayPoolObserved (~f490); REQUIRES --brsmh12bank=170 so the seed latch keeps the champion edge");
+            }
+            var brs14T4WalkArg = args.FirstOrDefault(a => a.StartsWith("--brs14t4walkframe=", StringComparison.OrdinalIgnoreCase));
+            if (brs14T4WalkArg != null && int.TryParse(brs14T4WalkArg.Substring("--brs14t4walkframe=".Length), out var brs14T4Walk) && brs14T4Walk >= 0)
+            {
+                Settings.BlackrockSwTeal14T4WalkFrame = brs14T4Walk;
+                Console.WriteLine($"BRS14T4WALKFRAME ENABLED — 14-T4 mineral walk to SA at absolute frame {brs14T4Walk}");
+            }
+            var brs14T4MovArg = args.FirstOrDefault(a => a.StartsWith("--brs14t4movframe=", StringComparison.OrdinalIgnoreCase));
+            if (brs14T4MovArg != null && int.TryParse(brs14T4MovArg.Substring("--brs14t4movframe=".Length), out var brs14T4Mov) && brs14T4Mov >= 0)
+            {
+                Settings.BlackrockSwTeal14T4MovFrame = brs14T4Mov;
+                Console.WriteLine($"BRS14T4MOVFRAME ENABLED — 14-T4 move to TB harvest point at absolute frame {brs14T4Mov}");
+            }
+            var brs14T4SmartArg = args.FirstOrDefault(a => a.StartsWith("--brs14t4smartframe=", StringComparison.OrdinalIgnoreCase));
+            if (brs14T4SmartArg != null && int.TryParse(brs14T4SmartArg.Substring("--brs14t4smartframe=".Length), out var brs14T4Smart) && brs14T4Smart >= 0)
+            {
+                Settings.BlackrockSwTeal14T4SmartFrame = brs14T4Smart;
+                Console.WriteLine($"BRS14T4SMARTFRAME ENABLED — 14-T4 SMART on TB at absolute frame {brs14T4Smart}");
             }
             var brsSaPinDepthArg = args.FirstOrDefault(a => a.StartsWith("--brssapindepth=", StringComparison.OrdinalIgnoreCase));
             if (brsSaPinDepthArg != null && float.TryParse(brsSaPinDepthArg.Substring("--brssapindepth=".Length), NumberStyles.Float, CultureInfo.InvariantCulture, out var brsSaPinDepth) && brsSaPinDepth > 0)
@@ -1514,6 +1791,15 @@ namespace BabySharkBot
                 Settings.StepBreakWindowOverride = parsedStepWindow;
                 Console.WriteLine($"STEP WINDOW OVERRIDE — Debugger.Break() window extended to f{parsedStepWindow}");
             }
+            // --stepfrom=N (owner spec 2026-12-10 02:33): break every frame
+            // from N onward, no stop frame (the f0..stepwindow opening window
+            // is suppressed while this is set).
+            var stepFromArg = args.FirstOrDefault(a => a.StartsWith("--stepfrom=", StringComparison.OrdinalIgnoreCase));
+            if (stepFromArg != null && int.TryParse(stepFromArg.Substring("--stepfrom=".Length), out var parsedStepFrom) && parsedStepFrom >= 0)
+            {
+                Settings.StepBreakFromFrame = parsedStepFrom;
+                Console.WriteLine($"STEP FROM OVERRIDE — Debugger.Break() every frame from f{parsedStepFrom}, no stop frame");
+            }
             // --t2ret=N / --t2ext=U (owner spec 2026-11-22 11:04): T1 first-return
             // sweep — non-queued SMART Return at absolute frame N, JIT move-thru
             // extended U units toward the hatchery.
@@ -1754,6 +2040,13 @@ namespace BabySharkBot
                 || string.Equals(arg, "--patternasplit", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(arg, "--stairstep", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(arg, "--blackrockswteal", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsopening", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsdrone150", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brst1pastegg", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brspooldrone", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsopenings3mh", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsworker1083", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsopenings3mhsteady", StringComparison.OrdinalIgnoreCase)
                 || arg.StartsWith("--brswalk=", StringComparison.OrdinalIgnoreCase)
                 || arg.StartsWith("--brsmove=", StringComparison.OrdinalIgnoreCase)
                 || arg.StartsWith("--brst2=", StringComparison.OrdinalIgnoreCase)
@@ -1812,6 +2105,31 @@ namespace BabySharkBot
                 || string.Equals(arg, "--brspool388t3late", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(arg, "--brsstaydronefirst", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(arg, "--brst4gas", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsmhprobe", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsmh12", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsmh12bank=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsmh12buildbank=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsmh12thrudepth=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsmh12past", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brss2ta", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsmh12b1", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsmh12b1from=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsmh12b1aimn=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsmh12b1retframe=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsmh12b1exite=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsmh12b1exitn=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsmh12b1thrframe=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsmh12s3", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsmh12s3from=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsmh12s3east=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsmh12s3north=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsmh12s3retframe=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brsmh12s3thrframe=", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsmh12pooldrone", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(arg, "--brsmh12pooldroneearly", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brs14t4walkframe=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brs14t4movframe=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--brs14t4smartframe=", StringComparison.OrdinalIgnoreCase)
                 || arg.StartsWith("--brssapindepth=", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(arg, "--brspool388stay", StringComparison.OrdinalIgnoreCase)
                 || arg.StartsWith("--brspool340pinret=", StringComparison.OrdinalIgnoreCase)
@@ -1903,6 +2221,7 @@ namespace BabySharkBot
                 || string.Equals(arg, "--f0test", StringComparison.OrdinalIgnoreCase)
                 || arg.StartsWith("--f0gate=", StringComparison.OrdinalIgnoreCase)
                 || arg.StartsWith("--stepwindow=", StringComparison.OrdinalIgnoreCase)
+                || arg.StartsWith("--stepfrom=", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(arg, "--jitlog", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(arg, "--jitact", StringComparison.OrdinalIgnoreCase)
                 || arg.StartsWith("--jitidle=", StringComparison.OrdinalIgnoreCase)

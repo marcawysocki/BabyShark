@@ -58,7 +58,9 @@ namespace BabySharkBot.Managers
         private readonly OngoingMapData _ongoingMapData = new OngoingMapData();
         private bool _frameZeroInstructionListsWritten;
         // Temp-drone onboarding (owner spec 2026-10-13): the copied team.Workers
-        // entries of onboarded temps (13-B3, 14-S3, 15-B4), re-synced from the live
+        // entries of onboarded temps (13-B3, 14-S3, 15-B4 — the 3rd is skipped
+        // for the Blackrock SW Teal build order only, owner 2026-12-12 01:16
+        // "worker assignment is by build order"), re-synced from the live
         // snapshot every frame, plus one [TEMP DRONE SKIP] line per extra drone.
         private readonly Dictionary<ulong, WorkerEntryDto> _onboardedTempEntries = new Dictionary<ulong, WorkerEntryDto>();
         private readonly HashSet<ulong> _extraDroneReported = new HashSet<ulong>();
@@ -379,6 +381,43 @@ namespace BabySharkBot.Managers
                     // "virtual" and sit on buildable cells, so 'H' centers
                     // can still overlap the future 3x3 wall buildings.
                     RunBuildableDiagnostics(mapData, startIndex, townhall, frame);
+                    // Expansion ground truth (owner alignment 2026-12-10): the
+                    // natural's townhall spot and geyser positions decide
+                    // which cells the GAME accepts at the natural — the
+                    // static grid cannot (measured: (39.5,40.0) passes
+                    // AreaBuildable + mineral clearance and is still
+                    // rejected). One-shot, nearest-first from this start.
+                    if (!_macroExpansionDumpLogged)
+                    {
+                        _macroExpansionDumpLogged = true;
+                        var expansions = mapData.ExpansionTownhalls ?? new List<Vector2Dto>();
+                        var ordered = expansions
+                            .Where(e => e != null)
+                            .Select(e => (e, d: (e.X - townhall.X) * (e.X - townhall.X) + (e.Y - townhall.Y) * (e.Y - townhall.Y)))
+                            .OrderBy(t => t.d)
+                            .Take(6)
+                            .ToList();
+                        Console.WriteLine($"[MACRO HATCHERY] expansions nearest this start: {string.Join(" ", ordered.Select(t => $"({t.e.X:F1},{t.e.Y:F1}) d={MathF.Sqrt(t.d):F1}"))}");
+                        var patches = mapData.MapLocationData?.VespenePatches ?? new List<Vector2Dto>();
+                        var nearPatches = patches
+                            .Where(v => v != null && (v.X - townhall.X) * (v.X - townhall.X) + (v.Y - townhall.Y) * (v.Y - townhall.Y) < 45f * 45f)
+                            .Take(8)
+                            .ToList();
+                        Console.WriteLine($"[MACRO HATCHERY] vespene patches within 45u of this start ({nearPatches.Count}/{patches.Count} total): {string.Join(" ", nearPatches.Select(v => $"({v.X:F1},{v.Y:F1})"))}");
+                        // The labeled "Exp N" circles the owner reads on screen
+                        // (DrawExpansionPoints labels _mapData.ExpansionPoints
+                        // by key). Dump key -> point -> valid so his "Exp 9 /
+                        // bottom-left yellow circle" can be mapped to a
+                        // coordinate without guessing pixels.
+                        if (mapData.ExpansionPoints != null)
+                        {
+                            var expLines = mapData.ExpansionPoints
+                                .Where(kvp => kvp.Value?.ExpansionPoint != null)
+                                .OrderBy(kvp => kvp.Key)
+                                .Select(kvp => $"Exp{kvp.Key}=({kvp.Value.ExpansionPoint.X:F1},{kvp.Value.ExpansionPoint.Y:F1}) valid={kvp.Value.IsValid}");
+                            Console.WriteLine($"[MACRO HATCHERY] expansion points (Exp N labels): {string.Join(" ", expLines)}");
+                        }
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -407,6 +446,7 @@ namespace BabySharkBot.Managers
         // "the pocket is genuinely unbuildable" apart from "AreaBuildable is
         // broken" (run18: nothing legal within 3u of the spec point).
         private bool _macroHatcheryDiagnosticsLogged;
+        private bool _macroExpansionDumpLogged;
 
         private void RunBuildableDiagnostics(MawBaseLocationData mapData, int startIndex, Vector2Dto townhall, int frame)
         {
@@ -1043,7 +1083,12 @@ namespace BabySharkBot.Managers
         // larva-born replacement drones are onboarded as temp speed-miners —
         // 1st new drone = "13-B3" (BB), 2nd = "14-S3" (SB), 3rd = "15-B4"
         // (TB on Start 0 / YB on Start 1 since 2026-10-16 22:11) —
-        // each receiving the S2/B2-style single-mineral loop. The frame-0 greedy
+        // each receiving the S2/B2-style single-mineral loop. The 3rd spec
+        // is SKIPPED for the Blackrock SW Teal build order only (owner
+        // 2026-12-12 01:16 "worker assignment is by build order" — the
+        // 00:27 "NO WHERE ... A 15-B4" rule is scoped to that build
+        // order; Magannatha and every other build order are untouched).
+        // The frame-0 greedy
         // chain is never rebuilt (BuildGreedyMineralChainFromObservation's
         // rotation guard); instead the new drone's tag is added to the existing
         // team assignment and assigned-worker records and its book is loaded
@@ -1083,30 +1128,45 @@ namespace BabySharkBot.Managers
                 }
             }
 
-            // 1st new drone -> 13-B3 (BB), 2nd -> 14-S3 (SB), 3rd -> 15-B4.
-            // 15-B4 mines the Roach-Warren-side B mineral (owner spec 2026-10-16
-            // 22:11): TEAL TB on Start 0, YELLOW YB on Start 1 — placing it next
-            // to the side that builds the Roach Warren.
-            var b4MineralLabel = startIndex == 0 ? "TB" : "YB";
+            // 1st new drone -> 13-B3 (BB), 2nd -> 14-S3 (SB), 3rd -> 15-B4
+            // (TB on Start 0 / YB on Start 1 since 2026-10-16 22:11) — each
+            // receiving the S2/B2-style single-mineral loop. WORKER
+            // ASSIGNMENT IS BY BUILD ORDER (owner 2026-12-12 01:16):
+            // the B4 spec belongs to the Magannatha 5x5 rotation build
+            // order (and every build order except Blackrock SW Teal) and
+            // is untouched there; the Blackrock SW Teal build order
+            // (Settings.BlackrockSwTealBuildMode) has NO B4 — the B4 slot
+            // mislabeled its 13-T4 hatchling (owner 00:27 "NO WHERE IN
+            // ANY PIECE OF CODE SHOULD THERE EXIST A 15-B4 YET" was about
+            // THIS build order: "Magannatha is a different build order",
+            // "NE will have different worker assignments, so does a
+            // different map"). Blackrock's new drones are [TEMP DRONE
+            // SKIP] — its build labels hatched workers itself via the
+            // unlabeled-worker rule (never a label on a larva or an egg).
             var tempSpecs = new List<(string Role, string MineralLabel)>
             {
                 (Role: "B3", MineralLabel: "BB"),
                 (Role: "S3", MineralLabel: "SB"),
-                (Role: "B4", MineralLabel: b4MineralLabel),
             };
+            if (!Settings.BlackrockSwTealBuildMode)
+            {
+                var b4MineralLabel = startIndex == 0 ? "TB" : "YB";
+                tempSpecs.Add((Role: "B4", MineralLabel: b4MineralLabel));
+            }
             // --brst4gas (owner spec 2026-12-09 13:49): the drone-first
-            // hatchling is the 4th new drone (W12's and W5's role strings
-            // consume the B3/S3 spec slots in the onboardedCount above, 13-T4
-            // takes B4) — without a 4th spec it is never onboarded, and the
-            // mining manager's book executor walks ASSIGNED workers only, so
-            // the Blackrock build's seeded T4-GAS book could never execute
-            // (measured brs_pool388_t4gas: book seeded f785, zero rows ran,
-            // [TEMP DRONE SKIP] beyond the three temp specs). The 4th spec
-            // onboards it on TB with the usual temp loop; the Blackrock stay
-            // block then overwrites the temp runtime book with the gas book
-            // (mine TB once, return, VB extractor). Role T4G is not an
-            // onboarded temp role (IsOnboardedTempRole), so the count never
-            // shifts.
+            // hatchling is onboarded on TB with the usual temp loop; the
+            // Blackrock stay block then overwrites the temp runtime book
+            // with the gas book (mine TB once, return, VB extractor). Role
+            // T4G is not an onboarded temp role (IsOnboardedTempRole), so
+            // the count never shifts. UNDER BLACKROCK (owner 01:16
+            // build-order scoping) the B4 spec is absent, so this T4G
+            // entry IS spec[2]: the FIRST new drone takes it — in the
+            // 13-T4 keep flow that is the kept f0 egg's hatchling, so the
+            // gas book would land on the wrong drone if --brst4gas were
+            // run with --brs13t4keep. That combination is untested and
+            // unprofiled — reported to the owner, not silently fixed.
+            // Non-Blackrock build orders keep the original design:
+            // T4G is the 4th spec after B4.
             if (Settings.BlackrockSwTealT4Gas)
             {
                 tempSpecs.Add((Role: "T4G", MineralLabel: "TB"));
@@ -1129,7 +1189,7 @@ namespace BabySharkBot.Managers
                 {
                     if (_extraDroneReported.Add(drone.UnitTag))
                     {
-                        Console.WriteLine($"[TEMP DRONE SKIP] frame={frame} tag={drone.UnitTag} — beyond the three temp specs (13-B3, 14-S3, 15-B4); left unseeded");
+                        Console.WriteLine($"[TEMP DRONE SKIP] frame={frame} tag={drone.UnitTag} — beyond the temp specs ({string.Join(", ", tempSpecs.Select((s, i) => $"{13 + i}-{s.Role}"))}); left unseeded");
                     }
                     continue;
                 }
@@ -1577,7 +1637,9 @@ namespace BabySharkBot.Managers
         // loop — 13-B3's book instead carries the extractor-trick chapter after the
         // first BB harvest + return (owner spec 2026-10-15 22:20, Build5x5Book's B3
         // gate). The pool sequence exists only in the exact-role "B2" branch of
-        // Build5x5Book.
+        // Build5x5Book. (The B4 role is never ASSIGNED under the Blackrock SW
+        // Teal build order — the 01:16 build-order scoping — so this matcher
+        // simply never fires there.)
         private static bool Is5x5TempRole(string role)
         {
             var normalized = NormalizeRole(role);

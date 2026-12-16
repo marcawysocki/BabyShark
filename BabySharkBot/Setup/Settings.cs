@@ -132,6 +132,59 @@ namespace BabySharkBot.Setup
         // 2026-11-30 18:20 — long window for flip learning; was f35, f24).
         // Implies flip68build (book-execution mode).
         public static bool BlackrockSwTealBuildMode = false;
+        // --brsopening (owner spec 2026-12-12 02:05/02:19, the SIMPLE BOOK):
+        // BlackrockSwTealOpeningBuild — ONE frame-0 command list per build
+        // order, no flags. A new test or idea is a NEW build order (a new
+        // class), never a new flag on the old one. Implies
+        // BlackrockSwTealBuildMode (the manager's book-executor gates, the
+        // egg drawing, and the canon role labels all key on it).
+        public static bool BlackrockSwTealOpeningMode = false;
+        // --brsdrone150 (owner spec 2026-12-12 14:56): a NEW build order,
+        // BlackrockSwTealDrone150Build — the T3-pool opening verbatim + a
+        // SECOND drone morph at the first frame >= f150 with bank >= 50.
+        // Implies BlackrockSwTealOpeningMode.
+        public static bool BlackrockSwTealDrone150Mode = false;
+        // --brst1pastegg (owner spec 2026-12-12 "F2 thru 6 ... only when T1
+        // is past the Egg center with it's center then issue a Move"): a NEW
+        // build order, BlackrockSwTealT1PastEggBuild — the champion opening
+        // with W3's fixed f3 MOVE replaced by the dynamic past-egg move.
+        // Implies BlackrockSwTealOpeningMode.
+        public static bool BlackrockSwTealT1PastEggMode = false;
+        // --brspooldrone (owner spec 2026-12-12 17:54 "give me a second egg
+        // at 50 after the pool starts"): a NEW build order,
+        // BlackrockSwTealT1PastEggPoolDroneBuild — the T1PastEgg variant +
+        // a second drone morph the first frame the Spawning Pool is
+        // observed with bank >= 50. Implies BlackrockSwTealT1PastEggMode.
+        public static bool BlackrockSwTealPoolDroneMode = false;
+        // --brsopenings3mh (owner specs 2026-12-11 10:23/10:41/11:13/13:02,
+        // ported 2026-12-12 21:24 "build it"): a NEW build order,
+        // BlackrockSwTealOpeningS3MhBuild — the champion opening + S3 builds
+        // the Macro Hatchery once the pool is observed and the bank
+        // re-armed to >= 170 (S3's next SA pickup edge takes the MH run
+        // book). Implies BlackrockSwTealOpeningMode.
+        public static bool BlackrockSwTealOpeningS3MhMode = false;
+        // --brsworker1083 (owner spec 2026-12-13 16:28 "around frame 1083 at
+        // 50 bank add a worker, morph a new egg"): a NEW build order,
+        // BlackrockSwTealOpeningS3MhWorker1083Build — the S3 MH build
+        // verbatim + one more drone morph at the first frame >= f1083 with
+        // bank >= 50. Implies BlackrockSwTealOpeningS3MhMode.
+        public static bool BlackrockSwTealOpeningS3MhWorker1083Mode = false;
+        // --brsopenings3mhsteady (owner law 2026-12-13 18:01 "Once the
+        // Hatchery Starts the book end"): a NEW build order,
+        // BlackrockSwTealOpeningS3MhSteadyBuild — the Worker1083 build
+        // verbatim + the frame the Macro Hatchery is observed morphing,
+        // every remaining worker's opening book is replaced by its
+        // steady-state speed-mining book (never-default at the book end).
+        // Implies BlackrockSwTealOpeningS3MhWorker1083Mode.
+        public static bool BlackrockSwTealOpeningS3MhSteadyMode = false;
+        // --brsopenings3mhsteadyovl (owner spec 2026-12-15 16:38 "at 100
+        // bank, around f1286 morph an overlord"): a NEW build order,
+        // BlackrockSwTealOpeningS3MhSteadyOvlBuild — the S3MhSteady build
+        // verbatim + one overlord morph (TRAIN_OVERLORD at the first frame
+        // >= f1286 with bank >= 100 and a live larva, one-shot, the (a5)
+        // f1083 worker-morph gate shape). Implies
+        // BlackrockSwTealOpeningS3MhSteadyMode.
+        public static bool BlackrockSwTealOpeningS3MhSteadyOvlMode = false;
         // --brswalk=XX (owner spec 2026-11-30 15:33): sweep Blackrock SW
         // T1's (W2's) opening mineral-walk target — SA/SB/BB/BA/YB/YA —
         // against T2 hugging the hatchery at 2u east of H1. Default BB.
@@ -454,6 +507,211 @@ namespace BabySharkBot.Setup
         // (the executor's VB branch — no B3 trick morph/cancel). Requires
         // --brsstaydronefirst + --brs13t4keep.
         public static bool BlackrockSwTealT4Gas = false;
+        // --brsmhprobe (owner spec 2026-12-10 09:33, "The Map Editor has the
+        // location of 53.5 X and 49.5 Y ... Put the hatchery there"): the
+        // macro-hatchery build row becomes a SITE PROBE — .5-grid cells
+        // within 6u of the RAW owner-table point, nearest-first, build order
+        // issued at each until the game engages one (drone order becomes
+        // 1152 within 12f). The static grid cannot predict game rejection
+        // near geysers (measured: (39.5,40.0) passes AreaBuildable +
+        // clearance and is still rejected) — the game is the only arbiter.
+        public static bool MacroHatcherySiteProbe = false;
+        // --brsmh12 (owner spec 2026-12-10 13:07 "Pool13-MH12 ... Lets Change
+        // the build so that it builds sooner"): once the pool starts, NO
+        // overlord and NO drones (the stay ladder's morph beats are gated
+        // off). The two remaining Teal workers on TA (the T1/T2 labeltest
+        // role labels) become the macro hatchery builders — "T1 or T2 will do what T3 did to build
+        // the Pool except this is a new building": the first one found
+        // mining TA once the bank passes --brsmh12bank shoots to the side of
+        // the hatchery like the pool builder, returns cargo, and runs the
+        // pool-builder legs (burst -> deposit-circle return -> thru 0.528
+        // past the site -> last-frame snap) at the macro hatchery site.
+        // Requires --brspool388 --brspool388stay --brspool388t3late (T3
+        // builds the pool; T1/T2 are the two TA miners after T2's switch).
+        public static bool BlackrockSwTealMh12 = false;
+        // --brsmh12bank=N (owner spec 13:07 "First try 100 bank a Teal worker
+        // shoots to the side of the Hatchery"): the departure gate — the
+        // seeding block waits for this bank before overwriting the builder's
+        // champion loop with the macro hatchery run. The early/late read at
+        // the dock decides one more or one less mining cycle (raise/lower
+        // this gate).
+        public static int BlackrockSwTealMh12Bank = 100;
+        // --brsmh12buildbank=N: the mineral gate at the macro hatchery site
+        // before BUILD_HATCHERY fires (default 300, the hatchery cost).
+        public static int BlackrockSwTealMh12BuildBank = 300;
+        // --brsmh12thrudepth=X (owner spec 2026-12-10 15:15 "the Thru should
+        // be 3 times the distance at top speed — 0.528 works at the hatchery
+        // because the higher speed is not reached"): the move-thru point's
+        // depth past the macro hatchery site on the G->site line, in units.
+        // MEASURED (brs_pool13_mh12_thru3x): 1.584 is a REGRESSION — the
+        // executor completes a move row only when the worker brakes to a
+        // stop WITHIN tolerance of the row's point (there is no "one frame
+        // before arrival" advance). At 0.528 the braking envelope (≈1.1u at
+        // full cruise) carries the worker to within the thru's tolerance and
+        // the snap fires (~5f taper into the site, ~1.5f lost). At 1.584
+        // the worker stops 0.7u short of the thru, the row never completes,
+        // the snap never fires, and the book stalls at the thru (no build).
+        // Default restored to the verified 0.528.
+        public static float BlackrockSwTealMh12ThruDepth = 0.528f;
+        // --brsmh12past (owner spec 2026-12-10 15:25 "Use the one where it
+        // went way past it ... One frame before issue a move to the
+        // coordinate, then a build next frame"): the run book TERMINATES at
+        // the deep thru (--brsmh12thrudepth, the 3x = 1.584 past-shape) so
+        // the builder passes the site at full cruise (measured
+        // brs_pool13_mh12_thru3x: 0.176 held straight through the site); a
+        // per-frame driver then watches the builder's live position, and the
+        // frame it is ONE FRAME OF TRAVEL from the site (dist <= spd) it
+        // overwrites the book with MOVE to the site + the bank-gated queued
+        // BUILD — the move fires one frame before the pass, the build chains
+        // the next frame. Sidesteps the executor's brake-to-stop row
+        // completion (the 1.584 stall law) entirely.
+        public static bool BlackrockSwTealMh12Past = false;
+        // --brsmh12b1 (owner spec 2026-12-11 05:58): the B1 macro-hatchery
+        // BUILDER CHAMPION test. Only Teal's TA workers (T1/T2) were ever
+        // timed: T2 arrives too early, T1 too late — the ideal builder
+        // returns cargo between them. Y3 arrives as early as T2 (not a
+        // candidate). The candidates are S3 and B1; B1 is tested first.
+        // STEP-BY-STEP BUILDING (owner 2026-12-11 08:51 "do 1, Only 1...
+        // let ME step thru it"): the book grows one verified leg at a time.
+        // Current legs: (1) B1 latched CARRYING on its BA pickup edge
+        // at/after --brsmh12b1from gets a move to 5u north off the
+        // hatchery; (2, owner 09:26) build-level Y3 SMARTs on YA at
+        // ABSOLUTE f912 + f922 park Y3 as an 1183 waiter; (3, owner 09:35)
+        // the SMART return cargo at ABSOLUTE f932 (NoCondition +
+        // RequireFrame — frame floor, position gates bypassed, RequireCargo
+        // guard), then a move to 3E / 6N of the hatchery on the deposit
+        // edge. THE LABEL IS THE SCREEN LABEL: GetTag("B1") = W7 (7-B1) —
+        // the labeltest final-label registration and the display map agree
+        // (TeamLabelRegistrationHelper, owner 09:05). Requires
+        // --brsmh12 --brsmh12past.
+        public static bool BlackrockSwTealMh12B1 = false;
+        // --brsmh12b1from=N (owner spec: "B1 Flips f900"): the absolute frame
+        // floor for the B1 latch. Without it the bank gate alone could latch
+        // an earlier BA pickup edge (bank crosses the gate well before f900);
+        // the floor guarantees the first carrying edge at/after N is the one
+        // caught. The book's frame offsets are the owner's ABSOLUTE frames.
+        public static int BlackrockSwTealMh12B1From = 890;
+        // --brsmh12b1aimn=X (owner spec 2026-12-11 05:58 "Target 4 or 5U
+        // North of the Hatchery for a return line"; 08:28 correction — the
+        // point is LITERAL): the aim is hatch+(0,X) — "Move to 5u North off
+        // the Hatchery" — wherever B1 actually stands. Sweep 5 vs 4 per the
+        // owner's "4 or 5U".
+        public static float BlackrockSwTealMh12B1AimNorth = 5f;
+        // --brsmh12b1retframe=N (owner spec 2026-12-11 09:35 "f932 return
+        // Cargo"): the ABSOLUTE frame the B1 SMART return cargo is issued
+        // on (NoCondition row — the frame floor is the only gate, the
+        // RequireCargo guard holds it while carrying).
+        public static int BlackrockSwTealMh12B1ReturnFrame = 932;
+        // --brsmh12b1exite=X / --brsmh12b1exitn=Y (owner spec 2026-12-11
+        // 09:35 "then issue a move to 3E 6N of the Hatchery"): the exit
+        // aim is hatch+(X,Y), fired on the deposit edge after the f932
+        // return.
+        public static float BlackrockSwTealMh12B1ExitEast = 3f;
+        public static float BlackrockSwTealMh12B1ExitNorth = 6f;
+        // --brsmh12b1thrframe=N (owner spec 2026-12-11 09:51 "f955 now
+        // move thru the Macro Hatchery"): the ABSOLUTE frame the move-thru
+        // past the MH site is issued — site + --brsmh12thrudepth on the
+        // exit-aim->site unit line (NoCondition + RequireFrame, same
+        // frame-floor construction as the f932 return; NO RequireCargo —
+        // the worker is empty after the deposit). The book terminates
+        // here; the --brsmh12past phase-B driver snaps MOVE+BUILD one
+        // frame before the site pass.
+        public static int BlackrockSwTealMh12B1ThruFrame = 955;
+        // --brsmh12s3 (owner spec 2026-12-11 10:23 "Roll back that so we
+        // can test 8-S3 ... S3 When S3 flips on f900 give it a move to 8
+        // East of the Hatchery"): the S3 builder-champion test, the step-1
+        // mirror of the rolled-back B1 test. Latch S3 (the SCREEN label
+        // 8-S3 = W8 — the labeltest registration and the display map
+        // agree) CARRYING on its own-mineral pickup edge at/after
+        // --brsmh12s3from; the book is ONE row — the move to
+        // hatch+(--brsmh12s3east, default 8) East. With this flag on (and
+        // --brsmh12b1 off) B1 and Y3 keep their pre-B1-test labeltest
+        // assignments (no latch, no build-level SMARTs). Requires
+        // --brsmh12 (the outer bank/pool gate) like the B1 test.
+        public static bool BlackrockSwTealMh12S3 = false;
+        // --brsmh12s3from=N (owner spec: "S3 flips on f900"): the absolute
+        // frame floor for the S3 latch — the first carrying pickup edge
+        // at/after N is the one caught.
+        public static int BlackrockSwTealMh12S3From = 890;
+        // --brsmh12s3east=X / --brsmh12s3north=Y (owner spec 2026-12-11
+        // 10:23 "8 East of the Hatchery", 10:41 "Make the move to 1.5u N/
+        // 8u E"): the step-1 aim is hatch+(X,Y) — 8 East, 1.5 North.
+        public static float BlackrockSwTealMh12S3East = 8f;
+        public static float BlackrockSwTealMh12S3North = 1.5f;
+        // --brsmh12s3retframe=N (owner spec 2026-12-11 10:41 "return
+        // cargo f933"): the ABSOLUTE frame the S3 SMART return cargo is
+        // issued on — same NoCondition + RequireFrame construction as
+        // the B1 f932 return.
+        public static int BlackrockSwTealMh12S3ReturnFrame = 933;
+        // --brsmh12s3thrframe=N (owner spec 2026-12-11 11:13/11:19 "get
+        // the telemetry from the return and calculate the last leg to the
+        // MH ... please put the last leg in the profile"): the ABSOLUTE
+        // frame the move-thru past the MH site is issued. Measured on
+        // the 11:11 trace: deposit f936 at (17.93,14.06) -> site (32.5,
+        // 22.5) is 16.84u = 96f at cruise 0.176 + 18f standstill ramp ->
+        // site pass ~f1050 (B1's 1051). The exit aim reuses the step-1
+        // 1.5N/8E point — it lies ~on the deposit->site line (slopes
+        // 0.579 vs 0.562) — and the thru is site + --brsmh12thrudepth on
+        // the exit-aim->site unit line, the established past-driver
+        // recipe. The book TERMINATES at the thru; the --brsmh12past
+        // phase-B driver snaps MOVE+BUILD one frame before the site pass
+        // (the S3 latch sets _stayMh12BuilderTag like the B1 latch).
+        public static int BlackrockSwTealMh12S3ThruFrame = 955;
+        // --brsmh12pooldrone (owner spec 2026-12-11 13:02 "As soon as the
+        // Pool Starts Morph a drone because we have 55 after S3 starts MH
+        // so we would have 5 with a drone on the way"; RE-GATED 13:08): the
+        // MH12 profile suppresses ALL post-pool morphs (the beats below
+        // carry an explicit !Mh12 term), so the bank just sits at 55 after
+        // the MH spend. This beat commits 50 to a drone. FIRST GATE was
+        // _stayPoolObserved — it BROKE the build (13:06:47 run): the spend
+        // dropped bank under the --brsmh12bank (220) seed gate at S3's f893
+        // pickup edge, the latch fired ~f1007, and the book's ABSOLUTE
+        // f933/f955 floors had already passed (S3 stuck at the aim carrying
+        // at f1090, MH never built). NOW gated on _stayMh12Seeded: the
+        // champion latch timing is untouched and the drone fires the very
+        // next frame (~f894, bank ~270), still ~400 frames before the MH.
+        // Champion arithmetic: income f388->f1051 ~355, minus this 50 = 305
+        // >= 300 at the build — MH frames unchanged, bank lands at ~5 with
+        // the drone on the way.
+        public static bool BlackrockSwTealMh12PoolDrone = false;
+        // --brsmh12pooldroneearly (owner 2026-12-11 13:29 "put that in a
+        // profile" — the rejected 13:08 alternative, stepped for
+        // comparison): switches the pool-drone beat's gate BACK to
+        // _stayPoolObserved (the drone fires at the first bank>=50 after
+        // the pool spend, ~f490) — safe ONLY because the profile ALSO
+        // lowers --brsmh12bank to 170: the 50 spend leaves ~220 at S3's
+        // f893 SA pickup edge, still clearing the gate (220 >= 170 with
+        // margin), so the latch keeps the champion edge and the book's
+        // absolute f933/f955 floors stay live. Without the bank-170
+        // pairing this gate is the 13:06:47 break (law 23). Same payoff
+        // as the seeded gate: bank lands at ~5 with the drone on the way.
+        public static bool BlackrockSwTealMh12PoolDroneEarly = false;
+        // --brs14t4walkframe=N / --brs14t4movframe=N / --brs14t4smartframe=N
+        // (owner spec 2026-12-11 14:06 "First try f788 Mineral Walk to SA
+        // then move to TB harvest point f806. Smart on TB f830"; REDIRECTED
+        // 16:43 "14-T4 Should replace S3 as the mining pair on SA"): only
+        // WalkFrame is read now — the f788 mineral-walk transit into SA.
+        // MovFrame/SmartFrame (the retired TB legs) stay wired for
+        // reference but the SA pair book (TryBuild14T4Book) does not read
+        // them. f788 presumes the early profile (pool388 is
+        // frame-triggered: the egg hatches ~f780).
+        public static int BlackrockSwTeal14T4WalkFrame = 788;
+        public static int BlackrockSwTeal14T4MovFrame = 806;
+        public static int BlackrockSwTeal14T4SmartFrame = 830;
+        // --brss2ta (owner spec 2026-12-10 17:45 "have S2 replace the worker
+        // on Teal ... we want the shortest two legs returning cargo and
+        // moving to TA without colliding with other workers. It can avoid
+        // collision on the return leg by mineral walking to M42, and avoid
+        // collision on the harvest leg by mineral walking to TA. Once the
+        // Hatchery starts, add a drone at 50 followed by an Overlord. after
+        // the Overlord started we want drones until the pool starts and
+        // Zerglings after."): seeded alongside the MH12 builder book — S2's
+        // champion SB loop is overwritten with [finish the current SB
+        // approach -> hf-wait to its SB flip -> mineral walk to M42 ->
+        // east-of-TA-returners release -> deposit from wherever it stands ->
+        // queued mineral walk to TA -> the T2-switch TA anchor + champion
+        // TA speed-mine loop]. Requires --brsmh12.
+        public static bool BlackrockSwTealS2Ta = false;
         // --brssapindepth=X (owner spec 2026-12-09 06:27, the SA-line
         // stand-window sweep): the 8-S3 labeltest pin grind's stand depth
         // from SA center along the SA->hatchery line. Default 0.35 = the
@@ -1042,6 +1300,11 @@ namespace BabySharkBot.Setup
         // Debugger.Break() frame window so a step-thru can run past the
         // hard-coded branch caps (e.g. 215 under the old suicide-end probe runs).
         public static int StepBreakWindowOverride = -1;
+        // --stepfrom=N (owner spec 2026-12-10 02:33 "start breaking on f900
+        // and have no stop break frame"): break EVERY frame from N onward —
+        // no stop frame. When set, the f0..stepwindow opening window is
+        // suppressed (the from-frame owns the whole break schedule).
+        public static int StepBreakFromFrame = -1;
         // --jitlog (owner spec 2026-11-14 14:36): JIT collision-avoidance
         // tracking, log-only — per-worker gather engagement (flip ETA =
         // gather + 46), outbound ETAs vs occupancy, and predicted crossing

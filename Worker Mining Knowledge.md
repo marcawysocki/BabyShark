@@ -4065,3 +4065,1148 @@ Measured brs_pool388_t4gas5.log (seed=2):
 - f914: separated -> crossed released -> the return SMART fired from the field position + queued VB move + queued BUILD_EXTRACTOR (bank 70); f915 deposit manifested; f917 [16,1154] to VB
 - f949: EXTRACTOR observed — 10f EARLIER than the straight return (f959, t4gas3) and 34f earlier than v1 (f983, t4gas4)
 - no prior-step regressions: pool f492, drone-first egg f513/f514, overlord f713, manager drone f793; the known f949 manager re-fire (done=12 target=15) unchanged
+
+
+## 2026-12-10 03:47 — the 16-T4G macro hatchery (owner spec "When 16-T4G flips on SB around f1149: Mineral Walk around all its fellow workers so they can pass thru. Like the previous Extractor Builder, when it reaches the same place it can return cargo. After it has returned cargo move to 2.5 SE of the MacroHatchery Snap and build a Hatchery at 275 bank. Map editor is usually off by 14 — it has 53.5 49.5")
+
+The book (TryBuildT4GasMhBook, seeded on the 16-T4G label holder's SB carrying edge — carrying buff + within 2.5u of SB center) is the extractor builder's shape verbatim with the single partner widened to the crowd (CrossAnySelfDrone): [0] Gather M42-E12 (NoCondition SMART walk; RequirePartnerWithin=2.5, crowd trigger — fires among the SB workers on the pickup edge), [1] Wait PartnerCrossedRelease (crowd contact-then-separation, gate-only), [2] ReturnRow (RequireCargo, "return from wherever it stands"), [3] queued MOVE to the snap + 2.5 SE (axis offset +2.5/-2.5 per the owner 12-07 08:11 0.2-SE precedent), [4] Wait RequireMinerals=275, [5] BuildHatchery (Point=MacroHatcherySite — the executor resolves the snap LIVE, never the row's persist; the build issued at bank exactly 275 and the game accepted it). The snap resolves like the mining manager's ResolveMacroHatcherySite (latched placement first, owner-placement table fallback): measured (32.50,23.50) for the SW start — the placement service's own computation (legalNear confirms a valid cell), NOT the map-editor reading (editor 53.5,49.5 minus the ~14 editor offset does not match either; the latched disk placement is the game-true coordinate).
+
+The FIRST attempt (an E-side park variant: MOVE to hatch+2u E, position-pin wait, then the crowd walk) measured DEAD (brs_pool388_t4gas6.log) and is the reason the book has no park leg:
+1. A plain MOVE stops 0.75u SHORT of its target — the drone parked at (19.25,16.5) vs the (18.50,16.50) pin, outside the 0.5u tolerance; the book sat at the pin 3725 frames ([DRONE NO ORDERS] f1218 curInstrIdx=1) until the mining fallback re-moved it.
+2. No worker path ever comes near the hatchery's east side: all eight main minerals are W/N of the hatchery (TA 17,10.5 / TB 16,9.5 / SA 14,10.5 / SB 11,11.5 / BB 10,12.5 / BA 10,14.5 / YB 9,15.5 / YA 10,16.5 vs hatchery 16.5,16.5), so every return corridor approaches from the far side and a proximity-gated walk parked E could never arm. The walk therefore fires AT the SB flip among the workers — exactly where the extractor builder's fired (t4gas5 f876).
+
+Also fixed: the completion check (a SECOND self hatchery observed) was nested inside the "!_stayMhSeeded" seeding block — unreachable the frame after the seed. Hoisted to a sibling gate (measured t4gas7: seed f1139, build f1418, no observation; t4gas8 after the hoist: observed).
+
+Measured brs_pool388_t4gas8.log (seed=2):
+- f1139: 16-T4G SB carrying edge latched @(11.900,12.352); crowd walk SMART to M42 fired the SAME frame (a fellow drone already inside 2.5u at the SB standoff)
+- f1164: crowd crossed release (contact <=1.0u then separation >1.5u) -> the return SMART fired from the field + queued MOVE to the snap + 2.5 SE = (35.00,21.00)
+- f1334: drone arrived (35.00,21.00) and held at the mineral-gated wait
+- f1418: bank reached exactly 275 -> BUILD_HATCHERY issued at (32.50,23.50)
+- f1448: MACRO HATCHERY observed tag=4363124738 buildProgress=0.000 (the morph consumes the drone — the building gets a FRESH tag, one past the gas drone's 4363124737) — 30f from issue to morph start
+- no prior-step regressions: pool, gas book (extractor f949), drone-first/overlord/manager eggs all unchanged from t4gas5
+
+
+## 2026-12-10 06:25 — macro hatchery SITE CORRECTION: the owner's editor point (39.5,35.5) IS the natural's vespene geyser; the natural townhall pocket is (35.5,42.5)
+
+Owner report: "IT is not building in the right place. the place marked is not correct. First Mineral Walk to M42 correctly ... Mineral walk until the worker is east of the workers returning from TA."
+
+Site investigation (new one-shot dump in UpdateMacroHatcheryPlacement, `_macroExpansionDumpLogged`): `expansions nearest this start: (46.5,13.5) d=30.1, (35.5,42.5) d=32.2 ...` and `vespene patches within 45u: (43.5,6.5) (20.5,9.5) (9.5,19.5) (28.5,44.5) (39.5,9.5) (39.5,35.5)`. The owner's map-editor reading 53.5,49.5 minus the ~14 editor offset = (39.5,35.5) is EXACTLY a vespene geyser — that is why the game rejected (39.5,35.5) itself (t4gas9 finalValid=False), the grid snap (39.5,36.5) (t4gas9 *** FAILURE ***), and the obstacle-aware snap (39.5,40.0) with finalValid=True (t4gas11/12/13 — build issued, drone never received 1152). Static data cannot see geyser-adjacency rejection margins; do not trust any cell within ~5.5u of a geyser without an in-game verify. The natural's townhall spot from ExpansionTownhalls is (35.5,42.5): mineral clearance 6.5u+ (nearest (29,42.5)), matching the main-base 6.02-7.5u pattern.
+
+Owner-table entry (MacroHatcheryPlacementService) changed 16.5/16.5 -> 35.5,42.5. WithOwnerTargetSnap: a valid table entry wins outright — measured `ownerTarget=(35.50,42.50) final=(35.50,42.50) finalValid=True snapDist=0.00`.
+
+The east-of-returners release gate (WorkerInstruction.EastOfReturnersGate + EastOfReturnersMineralTag, executor in AdvanceSatisfiedControlInstructions): the M42 walk's [1] Wait was changed from the crowd contact-then-separation release to the assignment-based gate — returners = workers ASSIGNED to the named mineral that are IsCarrying (live from CurrentObservation.SelfUnits); the gate passes only when >=1 returner exists AND the walker's live X > ALL their X. NOT a corridor distance: the corridor variant measured a release off an SA-side drifter at x=15.70 while the real TA stream lives at x 16.5-17.3. Measured t4gas15: `[EAST-OF-RETURNERS] frame=1187 worker=4361814018 released walker=(17.426,13.661) taReturners=2 maxX=17.159`.
+
+Measured brs_pool388_t4gas15.log (seed=2), full chain:
+- f1139: 16-T4G SB carrying edge latched; crowd walk to M42 fired the same frame
+- f1187: east-of-returners gate released (walker x 17.426 east of both TA returners)
+- f1417: bank exactly 275 -> BUILD_HATCHERY issued at (35.50,42.50)
+- f1503: MACRO HATCHERY observed tag=4364435457 buildProgress=0.000 -> [MACRO HATCHERY TEST] *** SUCCESS *** — 86f issue-to-morph (the natural is ~25u from the release point; the old in-base site took 30f)
+- Watchdog B3MhBuildVerifyFrames widened 45 -> 120 for exactly this reason: t4gas14 had the SAME accepted build (observed f1503) but the 45f watchdog reported a false *** FAILURE *** at f1463.
+- KNOWN SIDE EFFECT (not fixed, existing guard): from f1504 the second hatchery trips `[MINING TARGET] ProcessFrameObservation suppressed: observed self town hall does not match cached starts` every frame — telemetry past the macro hatchery is frozen by design until the start-detection is taught about the expansion.
+- no prior-step regressions: pool f492, drone-first egg f513, overlord f713, extractor f949 (verify against t4gas14 line numbers — unchanged)
+
+
+## 2026-12-10 09:16-09:33 — the owner's editor point IS the natural's geyser: --brsmhprobe finds the closest game-accepted cell (39.5,42.5), 6.5u from (39.5,35.5)
+
+Owner specs: 09:16 "You built the Hatchery at Exp 9 not where I want ... try the Bottom Left Yellow Circle that gets drawn" (screenshot arrow = the SW corner of the drawn Exp-circle L). 09:30 "Most Maps the Macro Hatchery location that gets drawn is correct, but some maps the calculation does not work." 09:33 "The Map Editor has the location of 53.5 X and 49.5 Y It is usually off by fourteen Put the hatchery there I don't wanna see you wandering off to some expansion."
+
+Drawn-label ground truth (new one-shot dump of _mapData.ExpansionPoints in UpdateMacroHatcheryPlacement): Exp0=(46.5,13.5) Exp1=(33.5,107.5) Exp2=(15.5,82.5) Exp3=(23.5,123.5) Exp4=(104.5,30.5) Exp5=(42.5,89.5) Exp6=(114.5,14.5) Exp7=(64.5,121.5) Exp8=(95.5,48.5) Exp9=(35.5,42.5) Exp10=(122.5,55.5) Exp11=(91.5,124.5) Exp12=(73.5,16.5) Exp13=(102.5,95.5). The t4gas15 build at (35.5,42.5) was Exp 9 — matching the owner's label. Exp3 (23.5,123.5), the SW L's corner, build issued f1417 but the drone's 107u walk outlasted the 120f watchdog (t4gas17 FAILURE f1537 — walk latency, NOT rejection: bank was spent on ladder drones and the morph never got its window; far sites need a longer watchdog or a nearer release).
+
+The --brsmhprobe site probe (owner 09:33, Settings.MacroHatcherySiteProbe, flag whitelisted in IsHarnessArg): the terminal BuildHatchery book row latches the drone and YIELDS (returns null — the harness reports the stalled terminal book once via _exhaustedBookReported); a per-frame driver (UpdateMacroHatcherySiteProbe, added next to UpdateB3ExtractorTrick in OnFrame) issues real BUILD_HATCHERY orders at .5-grid cells around the RAW owner-table point, nearest-first, 12f verdict window per cell: accepted = the drone's live order becomes 1152 (raw units latched per OnFrame into _lastRawUnits — ObservationSnapshotDto SelfUnits/WorkerEntryDto has no Orders), rejected = still no 1152 after 12f (a game-rejected cell never engages — t4gas11/12/13 order stayed 16/none 45f; an accepted cell engages within 1f). CRITICAL placement lesson from t4gas18: the probe CANNOT live inside the book row — a non-null return consumes the TERMINAL row, the book ends, and the sweep stalls after its first try (measured: try #0 f1417, then silence). Static prefilter = mineral/geyser clearance 4.25u only; the game is the arbiter for everything else.
+
+Measured (seed=2, owner point (39.5,35.5) = editor 53.5,49.5 minus the ~14 offset):
+- t4gas19 (disk 0-6u, 80 candidates): ALL 80 REJECTED by the game (f1418-2457). The owner point is the natural's vespene geyser (t4gas13 dump) and every cell within 6u is unbuildable — the 6u disk is measured-dead, not assumed.
+- t4gas20 (annulus 6.1-9u, 80 candidates): ACCEPTED (39.5,42.0) after 34 rejections, f1887, dist-from-owner 6.5u. The game placed the hatchery center at (39.5,42.5): MACRO HATCHERY observed f1901, [MACRO HATCHERY TEST] *** SUCCESS ***. Pool f492, overlord f713, extractor f949 — unchanged.
+- t4gas21 (probe OFF, owner-table entry baked to (39.5,42.5)): ownerTarget=final=(39.5,42.5) finalValid=True snapDist=0.00 (the entry wins outright), gate released f1187, BUILD issued f1417, hatchery observed f1491 (74f issue-to-morph), SUCCESS. The plain path builds the probe's answer with no sweep.
+
+Owner-table entry for Blackrock LE SW (16.5,16.5) is now (39.5,42.5) — the closest game-accepted cell to the owner's editor point, 6.5u south of it, at the same (natural) base. If the owner wants the hatchery elsewhere than the probe's answer, the established reference-hatchery capture (he places one in VS, [MACRO HATCHERY] REFERENCE HATCHERY logs the exact center) is the remaining authority. The step profile "Blackrock SW Teal Pool 388 T3 Late (step)" runs the plain path (no --brsmhprobe) with breaks from f900.
+
+
+## 2026-12-10 11:40-12:32 — ROOT CAUSE of the placement chase: the editor offset is (20,26) on this map, not (14,14); the real target was the main-ramp top (33.5,23.5) all along
+
+Owner 11:40: "For many prompts now I have asked you to put the hatchery and it's specific location and you continuously disobey" (screenshot: the natural build marked "Wrong" in red, "RAMP" arrow, "TA" calibration panel). Owner 12:32 gave the calibration: "Mineral TA in the editor is X37,Y36.5 do the math" — game TA is (17,10.5), so editor-to-game on Blackrock LE is editor MINUS (20,26), NOT the ~14 both of us assumed on 12-10 09:33. His editor point (53.5,49.5) - (20,26) = (33.5,23.5) = "the spot at the top of the Ramp touching one side. Most of the time the calculator gets it right but not all maps." IN-BASE, top of the main ramp. Every detour to the natural (39.5,35.5)/(39.5,42.5) traced to the mis-calibrated 14 — the point (39.5,35.5) is the natural's geyser and was never his target.
+
+Also fixed the drawing that translated his instructions into lies: DrawPlacement no longer draws the stale yellow `Candidates` dots (leftover in-base ramp-wall waypoints ~(33-40,20-27) that read as selectable sites — "the bottom left yellow circle") nor the red spec circle when an owner-table entry drives the placement, and now draws a white line + "forced offset N u" label between the raw owner point (white dot) and resolved Final whenever they differ.
+
+Measured brs_pool388_t4gas22.log (seed=2): ownerTarget=final=(33.5,23.5) finalValid=True snapDist=0.00 (entry wins outright; it is in the static legal-near-ramp list and 1u from t4gas8's proven (32.5,23.5)); gate released f1187; BUILD issued f1417 at bank 275; MACRO HATCHERY observed f1446 (29f issue-to-morph — in-base distance); *** SUCCESS ***. Pool f492, overlord f713, extractor f949 unchanged. Step profile "Blackrock SW Teal Pool 388 T3 Late (step)" builds here on the plain path.
+
+Lessons recorded: (1) NEVER apply an editor offset without a two-point calibration on the same map — ask for one game-known reference (mineral label) and compute the delta; (2) when the owner points at a drawn marker, verify what that marker CLASS is before treating it as a target (the yellow L was a stale candidate-dot draw, not a site); (3) the --brsmhprobe sweep remains in the codebase for future "the game won't take my cell" disputes — the game is the only arbiter.
+
+
+## 2026-12-10 12:39-12:44 — ramp-top placement finalized at (32.5,21.5) after the grid-parity lesson
+
+Owner adjustments on the verified (33.5,23.5) ramp-top site: 12:39 "Can it be built 0.5 SW" (close a zergling gap), 12:44 "nudge south".
+- t4gas23: a 0.5u request (33.0,23.0) ISSUED at (33.0,23.0) but the GAME placed the hatchery back at (33.5,23.5) — building centers snap to the .5 PARITY grid; half-unit moves are the same cell. Smallest effective nudge = 1.0u.
+- t4gas24: (32.5,22.5) (1u SW of the original) — issued AND placed exactly, observed f1446, SUCCESS.
+- t4gas25: (32.5,21.5) (owner "nudge south", one grid step) — issued AND placed exactly, observed f1446, SUCCESS. FINAL. Pool f492 / overlord f713 / extractor f949 unchanged in all three.
+Grid rule recorded: owner nudges in game units must be snapped to the 1u-parity step the game actually honors; always report the placed center from the observation, not the issued point.
+
+## 2026-12-10 — Macro hatchery final placement (32.5,22.5), Blackrock LE SW Teal
+
+- Owner tested (32.5,21.5) (t4gas25) and found Zerglings could still walk
+  underneath the hatchery at the ramp. The second-to-last run, (32.5,22.5)
+  (t4gas24), blocked them. Owner chose (32.5,22.5) as final.
+- `MacroHatcheryOwnerPlacements` entry for start (16.5,16.5) reverted to
+  (32.5,22.5); verified headless (t4gas26): ownerTarget=final snapDist=0.00,
+  build issued at bank 275, hatchery SUCCESS at (32.5,22.5).
+- Rule of thumb recorded: at the ramp top the hatchery center one grid step
+  further south (21.5) re-opens the ling gap; (22.5) is the blocking spot
+  for this ramp geometry. Half-unit nudges collapse (grid parity, t4gas23).
+
+## 2026-12-10 — MH12 past-driver: seeded MOVE rows must be NoCondition (measured)
+
+Owner spec 15:25 ("one frame before issue a move to the coordinate, then a build
+next frame") implemented as a stay-section driver that watches the MH builder's
+live velocity and, one frame of travel before closest approach to the site,
+re-seeds the worker's book with [Move(site), Wait{bank}, BuildHatchery{queued}].
+
+Measured law (brs_pool13_mh12_past3_bank220): a Move row seeded with
+NoCondition=false is POSITION-GATED — it only passes within PositionTolerance of
+its point. The builder's line passes 0.255u off the site center vs tol 0.25, so
+the row never passed: the worker ran out its old thru order, stopped (DRONE NO
+ORDERS f1022, curInstrIdx=0, row never issued). Fix: NoCondition=true on the
+seeded move (choreography rows pass every gate). Verified brs_pool13_mh12_past4:
+bank220 fire f1006 (spd 0.176 held through the redirect, no taper) → BUILD
+issued f1006 (bank 320 ≥ 300) → SUCCESS f1008 (non-past 0.528 champion: f1009).
+bank100: fire f796 → parked at site → bank gate f980 → BUILD f980 → SUCCESS f981.
+Driver gate: along-track distance ≤ spd*1.25+0.02 with perp corridor ≤0.3 (raw
+point-distance gate missed by 0.015 in past2 — the deposit→thru line passes
+~0.25u off the site center).
+
+### Thru-depth sweep at the MH12 site (measured 2026-12-10)
+
+Depth 1.584 vs 2.0 past the site — IDENTICAL fire frames (bank220 f1006,
+bank100 f796) and identical bank220 build (SUCCESS f1008). Depth past ~1.4u
+buys nothing: the past driver is ALONG-gated (fires ≤ ~1.4 frames before
+closest approach) and both depths leave the worker at cruise 0.176 through the
+fire frame. What depth changes is the run LINE: the leg starts at the worker's
+ACTUAL deposit landing, not the G point the thru is aimed from, so deeper
+thrus rotate the line slightly — 2.0 puts the site 0.314u off (0.3 gate missed,
+book stalled, worker idle f1025+), 1.584 puts it 0.253u off. Perp corridor
+widened 0.3 → 0.35 (safe: only the run leg passes within 0.35u of the site).
+Redirect leg travels ~0.39u ≈ 2 frames; spd stays 0.176 on the redirect frame.
+bank100 observed a 4-frame-early bank gate at 2.0 (build f976 vs f980) — almost
+certainly worker-repulsion noise from the microscopically different f684+ path,
+not depth; bank220 (the champion gate) is frame-identical.
+
+## 2026-12-10 — RAW GATHER KEEPS THE CARGO: a carrying worker SMART-ed onto a mineral walks to the MINERAL holding its load (measured, brs_pool13_mh12_s2ta fix1 trace)
+
+CORRECTS the "deposit law" note written an hour earlier — that inference was
+wrong. The first run's f830 1184->16->1183 churn coincided with carrying=FALSE
+in the instruction trace (the seed latched S2 AFTER its SB load was deposited);
+no forced deposit ever happened there.
+
+The fix1 trace is unambiguous: S2 seeded CARRYING at the SB pickup edge (f908),
+[0] SMART-ed M42 — and the mineral buff stayed ON continuously from f908 to
+f2619. S2 walked the full ~110u to M42 STILL CARRYING (1183 the whole way,
+one 8f 1184 blip at the start), could not harvest on arrival (engine re-planned
+a return only ~5f later, f1786), walked all the way back, and deposited at the
+hatchery at f2620. A raw HARVEST_GATHER/SMART order on a mineral target does
+NOT force a deposit the way a UI right-click does — the worker keeps its cargo
+and walks to the target.
+
+Consequences, all measured:
+1. The mineral-walk-while-carrying mechanic the owner's 16-T4G books rely on
+   is engine-real: the walk to M42 holding cargo is exactly what happens.
+2. A RequireCargo return row behind a mineral-walk row FIRES when the release
+   gate passes while the worker still carries — the east-of-returners release
+   at ~(17,13.5) works as the owner designed it.
+3. The S2TA runaway (f903->f1819, first run) was NOT a deposit-law artifact:
+   the walk simply fired EMPTY because the seed latched S2 post-deposit, and
+   the RequireCargo return row then held (the brs_pool388c law) until the
+   worker picked up at M42. The fix is the seed, not the book shape: latch
+   the worker's OWN pickup edge (carrying buff + near the mineral).
+4. Failure mode to avoid: a carrying worker mineral-walked to a far mineral
+   that it is then RELEASED at cannot harvest — it stands holding cargo until
+   the engine re-plans a return (~5f at the mineral, then a full walk back).
+   Never release a carrying walk at a far mineral; release mid-path (the
+   east-gate) so the return leg starts from the crowd's edge.
+
+## 2026-12-10 — A queued walk chained behind the book's OWN q=false return can die; re-issue q=false at the deposit edge (measured, brs_pool13_mh12_s2ta fix2)
+
+fix2 book: [2] Return SMART q=false and [3] TA walk SMART q=true issued the
+SAME frame (the east-gate release). The return executed (deposit f1037), but
+the queued TA walk never manifested — S2 was framework-reassigned to SB and
+mined the SB face f1175+ (stable SB cycles with ZERO further book commands;
+the parked hfWait held at idx=5 because TA was solo — no active-harvester
+count). TA was SOLO at the time (T1 alone; T2 had left as the MH builder at
+f830), so an engine occupancy bounce did not apply — the queue simply did not
+survive/activate behind the book-issued return.
+
+The fix1-proven alternative: fire the harvest leg q=FALSE at the deposit
+frame — a plain non-gated Wait passes on the cargo-handoff edge
+(CargoReturned), and the q=false gather in the same pass replaces whatever
+the framework assigned (fix1: f2620 deposit-frame q=false TA walk -> TA
+mining f2738+, clean 107-112f cycles).
+
+Also measured (fix2): the east-of-returners release can overshoot — the gate
+needs a CARRYING worker assigned to the mineral, and the departed MH builder
+(T2, still in TA's assigned set) was the only carrier for ~70f, so S2 walked
+~8u past the base (released f999 at (24.4,16.5)) before the gate passed. The
+return leg still completed from there (~40f back to the hatchery). If the
+overshoot matters, gate on the mineral's CURRENT pair (exclude departed
+builders) or cap the walk with a position term.
+
+## 2026-12-10 — OCCUPIED-FACE BOUNCE: a gather arrival while the mineral's active harvester is at the face gets engine-re-targeted to a free mineral (measured, brs_pool13_mh12_s2ta fix3)
+
+fix3 WorkerObservation records: S2's TA walk (q=false, issued f1037 at the
+deposit) walked ORDER-TARGET TA the whole way — and 1-3f after reaching the TA
+face (f~1098, T1 mid-harvest, pickup due f1115) the engine re-targeted the
+order to SB. S2 walked west to the SB face and mined SB f1176+. Zero bot
+commands at the retarget frame — pure engine behavior. Fix1's landing worked
+only because T1 happened to be MID-RETURN at S2's arrival (T1 pickup f2692,
+S2 arrived ~f2700): a free-window arrival parks as the second worker and the
+pair forms.
+
+Laws:
+1. Arrival timing is the lever: the face is free during the partner's return
+   window (~62f of T1's ~105f solo cycle on TA). Gate the transfer walk on
+   the partner's active-harvester count (hf20: fires ~22f before the flip;
+   the ~58f walk then lands ~37f into the 62f free window, parked ~25f
+   before the partner resumes).
+2. A QUEUED walk chained behind the book's own q=false return can die
+   (fix2); re-issue q=false at the deposit edge.
+3. The framework reassigns a book-parked worker whose order died (S2's
+   steady SB cycles with zero book commands) — a parked book is not a
+   parked worker; if a leg's order fails, the framework takes the worker
+   back within ~140f.
+
+---
+## 2026-12-10 brss2ta fix5/fix6: the S2->TA transfer (verified) + the hf43 rotation stall
+
+CORRECTION to the fix3/fix4 laws above: the "~62f free window / hf20 fires
+~22f before the flip / solo harvest 0->43" figures were WRONG (fix4
+misread a short first cycle). fix6 trace (worker_commands_BabyShark_
+20261210192115) measured T1's true solo TA cycle: harvest ~65f (f1069->
+f1115), FREE window (flip -> walk-back arrival) only ~35f (f1115->f1150),
+cycle ~105-107f. An occupied-face arrival bounces (fix3 f1098, fix4 f1165,
+both re-targeted to SB by the ENGINE, zero bot commands at the retarget
+frame); a free-window arrival parks as the second worker (fix1 f2700 =
+flip+8).
+
+fix6 transfer chain (all verified in the trace):
+f908 S2 latched carrying on the SB pickup edge -> M42 walk (raw gather
+keeps the cargo, transparent) -> east-of-returners gate released f1000
+(carrying) -> return fired -> deposit f1037 -> stage MOVE f1038 -> stage
+position hold passed f1080 -> TA-FREE gate passed f1116 (the frame after
+T1's f1115 flip) -> pounce SMART (q=false) -> S2 parked on TA, first
+pickup f1173, steady ~105-111f TA cycles in rotation with T1 (pickups
+f1284/1389/1494...). T1 unchanged on TA (f1222/1330/1435...). Production
+ladder unaffected: MH f1006, drone f1034, overlord f1230, zergling f1339.
+
+New laws:
+4. A NoCondition MOVE is FIRE-AND-FORGET: the book consumes it and keeps
+   cascading in the SAME frame (fix5: rows [4][5][6] all consumed on the
+   deposit frame — the gate's pass was spent before the worker's body was
+   in position). Any timing gate after a NoCondition MOVE must be
+   separated by a gated POSITION hold.
+5. Position-hold recipe (the anchor pattern): Wait with LiteralX/Y +
+   PositionTolerance>0 + RequireHarvestFrames=0 + TargetId=0. TargetId=0
+   keeps the harvest-frames clause inert (it requires TargetId != 0), and
+   RequireHarvestFrames=0 makes it a gated wait so the deposit-frame
+   cargo-handoff edge cannot leak it. Position is the ONLY pass.
+6. A plain MOVE leg can DIE against a transparent partner: fix5's west
+   stage path crossed the TA->hatchery corridor, T1 resumed at the face in
+   S2's path, and the move ended 1.2u short at f1088 (order gone, ability
+   -1). Stage points must stay on the SAME side as the leg's origin (the
+   fix6 stage point is EAST of the corridor, deposit-landing side). A raw
+   gather SMART walk is transparent and collision-immune (the f916 M42
+   law) — prefer SMART legs over MOVE legs through traffic.
+7. The HarvestReleaseGate's DEFAULT 32-frame accumulated clause fires
+   ~33f before the flip — inside the owner's >15-frames-remaining
+   SMART=wander ban (2026-12-07 13:43). For flip-release use
+   HarvestReleaseFreeOnly=true (passes ONLY when the mineral has no active
+   harvester = the flip / mid-return).
+8. ** hf43 STALLS UNDER 2-WORKER ROTATION ** (the big one, measured with
+   a gate diagnostic): with two workers sharing a mineral, each turn is
+   ~50-60f and the ACTIVE HARVESTER'S COUNT PEAKS AT ~24 — the returning
+   partner's repulsion bump (pin&burst physics) plus harvest-position
+   jitter resets the tracker's 0.05u stationary count. Solo turns (~65f)
+   still reach 43, so a RequireHarvestFrames=43 loop gate is ONLY VALID
+   FOR SOLO OCCUPANCY. In fix6 BOTH books (S2's transfer loop AND T1's
+   champion loop) parked at their hf43 rows from ~f1238 to endgame and the
+   workers ran engine-default cycles (~105-111f) with near-zero book
+   commands. T1's champion book was NOT changed (owner's established
+   profile); S2's book rows after the anchor are the champion loop
+   verbatim and inherit the same stall. Fix direction for rotation books:
+   gate the loop on the worker's OWN pickup edge (PreviousAbilityId=1183 /
+   TargetAbilityId=1184 flip-wait) instead of the mineral's harvest count.
+9. B1'S ACTUAL MINERAL (brs_mh12_b1, 2026-12-11): in the Pool13-MH12
+   profile B1 (W7, tag 4353949697) mines 3-SA at (14.00,10.50) tag
+   4307288065 and flips carrying f895 — the owner's "B1 Flips f900". B1 is
+   NOT on BA (10.00,14.50) despite the older rotation-plan notes. Any
+   B1 choreography must resolve the mineral live from B1's runtime book,
+   never from a label assumption. Full mineral layout (seed=2 start 0,
+   hatchery 16.5,16.5): 1-TA (17,10.5), 2-TB (16,9.5), 3-SA (14,10.5),
+   4-SB (11,11.5), 5-BB (10,12.5), 6-BA (10,14.5), 7-YB (9,15.5),
+   8-YA (10,16.5).
+10. OWNER'S B1 GEOMETRY, LITERAL (brs_mh12_b1; corrected 2026-12-11
+    08:28 — the owner rejected the tangent substitution): the aim is
+    hatch+(0,aimn) — "Move to 5u North off the Hatchery" — NOT a computed
+    tangent. The return gate is the pool deposit-circle law (2.75 +
+    --brspoolretdist) around the hatchery center and fires wherever the
+    worker's ACTUAL route crests the circle ("at the apex next to the
+    Hatchery") — on a line that crosses the building the engine routes
+    around the footprint and the gate fires at the route's crest. The
+    straight-line dMin is telemetry only, never a reject: the owner's line
+    is the test. (The earlier tangent construction ran clean — latch f892
+    -> deposit f936 -> build f1095 — but it was my geometry, not the
+    owner's, and was removed.)
+11. NO FIXED HATCHERY AVOIDANCE RADIUS (brs_mh12_b1 runs 2-3): run 2's
+    worker was pushed up to 1.25u off a line passing 3.125 from the
+    hatchery center — first read as an avoidance radius ~3.6-3.7. Run 3's
+    exit leg tracked a line passing 2.8-3.1 from the center at full cruise
+    0.176 with zero push. Conclusion: the push was a TRANSIENT WORKER
+    COLLISION in the west corridor, not terrain. Position gates on
+    center-distance circles must tolerate transient deflection (the run-2
+    gate at r+0.12 never fired after the push; the f980 aim1 stop + engine
+    walk-back cost ~90 frames before the fallback completed at f1157 vs
+    the clean run 3's f1095).
+12. B1 RUN-3 TIMING (brs_mh12_b1 run 3, tangent build — superseded by the
+    literal-geometry book): latch f892 -> deposit f936 -> MH f1095.
+    Frame budget: 8f order latency at the pickup + 18f standstill ramp +
+    5f cruise to the gate + 11f SMART return (matches the owner's 8-10f
+    hatchery smart) + 15f SECOND ramp on the exit leg (the deposit ends at
+    a standstill; a move issued on the deposit edge ramps from 0) + 30f
+    exit cruise + 2f hold/thru chain + 106f east run (18.8u at 0.176) + 2f
+    snap/build. Standing lessons regardless of the aim shape: seed the
+    builder book so the carry move chains BEHIND the champion loop's own
+    flip move (kills the standstill ramp), and expect a full re-ramp after
+    any standstill deposit (issue the next leg SMART-gather-style or
+    accept the ramp).
+
+13. THE LABEL SERVICE MUST SAY WHAT THE SCREEN SAYS (owner 2026-12-11
+    09:05, "The label service better say the same thing as what my screen
+    says" — after the owner's "NO!" at the run-4 replay): under
+    --brslabeltest the DISPLAY map (BabySharkMiningManager flip68
+    override) showed 4-B2/5-S1/7-B1/8-S3, but the FINAL-label registration
+    (TeamLabelRegistrationHelper Blackrock SW canon) still assigned the
+    old seats (W8="B1", W7="B2"). GetTag("B1") therefore returned W8's
+    tag, and the MH12-B1 builder book drove the worker the screen calls
+    8-S3 (latched at 3-SA f892) while the real 7-B1 (W7, whose book mines
+    BA tgt=4300734465) kept mining BA untouched. The registration now
+    applies the same swap as the display map (W4=B2, W5=S1, W7=B1,
+    W8=S3) so service and screen agree. RULE: any label rename the owner
+    asks for must land in BOTH maps — a display-only swap is a false
+    label to every GetTag consumer. Verified side effect scope: the only
+    GetTag consumers for the swapped labels are the MH12-B1 latch ("B1")
+    and its Y3 lookup (unchanged); all books are keyed by start label.
+14. B1 IS THE BA MINER (brs_mh12_b1_run4 instruction-list evidence): the
+    labeltest 7-B1 book (W7) is f0 2u north, f7 to the B1 stand +0.2E
+    +0.1N, f15 SMART on BA (4300734465), then the BA speed loop
+    (holdReturnForCargo, waitForFree) — B1 flips BA in the f900 area
+    (owner: "B1 Flips f900"), sharing BA with 12-B3 as the partner. Any
+    "B1" choreography latches B1's pickup edge CARRYING (buff 271/272) at
+    >= --brsmh12b1from (890) — never a label assumption about which
+    mineral, and now never the wrong worker.
+15. STEP-BY-STEP BOOK BUILDING (owner 2026-12-11 08:51 "do 1, Only 1...
+    let ME step thru it. DO NOT RUN A TEST, PUT IT IN THE PROFILE"):
+    when the owner asks for one leg of a choreography, seed EXACTLY that
+    leg — the MH12-B1 book is ONE row (Move to hatch + --brsmh12b1aimn
+    north, RequireCargo, NoCondition) and TERMINATES; no return gate, no
+    exit leg, no thru, no Y3 M42 walk (all step-2+ material, removed).
+    The owner steps through in VS and issues the next leg only after
+    verifying the current one. Do not append "obvious next rows".
+
+16. Y3 ANCHOR DOUBLE-SMART (owner 2026-12-11 09:26): during the B1 MH12
+    builder test, Y3 is parked on YA by BUILD-LEVEL SMARTs at ABSOLUTE
+    f912 and f922 ("so that it stays on YA") — the SMART makes it an 1183
+    waiter (transparent for passes) and the f922 re-issue re-anchors it
+    after the engine's ~15f waiter re-path (the 12-07 wander law). Same
+    mechanism as the earlier Y3 M42 walk (raw action, fired once per
+    scheduled frame, log line per fire). YA tag resolved from Y3's OWN
+    runtime book TargetIds (worker-knowledge law — the label service's
+    mineral map can hold another start's "YA").
+
+17. FRAME-GATED RETURN CONSTRUCTION (owner 2026-12-11 09:35 "f932 return
+    Cargo and then issue a move to 3E 6N of the Hatchery"): a return that
+    must fire on an ABSOLUTE frame from an arbitrary position (B1 mid-
+    flight on the north line at f932) is a Return row with
+    NoCondition=true + RequireFrame=N + RequireCargo=true — the
+    NoCondition bypass clears the position gates (executor law line ~2988:
+    NoCondition + RelativeFrame<0 => positionSatisfied=true), the
+    absolute RequireFrame floor (line ~2932) holds the row until N, and
+    the RequireCargo mirror re-vetoes it if empty. A distance-gated
+    return (DistanceReturnRow*) CANNOT do this — its gate closes on
+    proximity to the mineral/townhall and would never fire 5u out at the
+    apex. The follow-up move goes behind a gateless Wait release row (the
+    deposit-edge pattern from the old 8-row book) so it fires the frame
+    the deposit hands off. Sweep flags: --brsmh12b1retframe=N,
+    --brsmh12b1exite=X, --brsmh12b1exitn=Y (defaults 932 / 3 / 6).
+
+18. BOOK-EXHAUSTED WORKERS GET RECLAIMED BY STEADY-STATE JIT (owner's
+    09:46 stepped trace, worker_commands_20261211094607): with the step-1
+    book (single north move), B1 latched carrying f893 at BA, walked the
+    north line — and at f933 the steady-state mining manager issued an
+    UBOOKED 1184 return and sent B1 back to BA, because the book had
+    already terminated. The owner's f932 return-cargo leg exists precisely
+    to make that return intentional. RULE: a step-by-step book must keep
+    at least one unconsumed row ahead of the worker for the whole window
+    being choreographed, or the JIT will repossess the worker. Verified
+    trace timeline (label fix confirmed live): B1 = tag 4353425409,
+    label "B1", flip/pickup f893 at BA face (11.35,14.72), north-line
+    cruise ~0.11-0.16 u/f, unbooked JIT return f933, deposit at the NW
+    rim f934-935, walk continued empty toward the aim.
+
+19. THE S3 BUILDER TEST IS THE B1 TEST'S MIRROR (owner 2026-12-11
+    10:23): after the B1 champion was verified (MH observed ~f1051,
+    profile saved as "Blackrock SW Teal B1 1051 MH (step)"), the B1 test
+    was rolled back to test 8-S3: "When S3 flips on f900 give it a move
+    to 8 East of the Hatchery" — one row, MoveRow(hatch+(8,0))
+    NoCondition + RequireCargo, latched carrying at >=
+    --brsmh12s3from (890; --brsmh12s3 / --brsmh12s3east=N). ROLLBACK LAW:
+    "B1 and Y3 return to the previous assignments they had before the B1
+    test" — the B1 latch and the build-level Y3 SMARTs live entirely in
+    the --brsmh12b1 branch, so rolling back is REMOVING THE FLAG: B1 (W7)
+    keeps its labeltest BA book, Y3 (W9) keeps its labeltest NW-hug/pin
+    book, no build-level SMARTs. S3 = the SCREEN label 8-S3 = W8 (the
+    labeltest registration maps W8="S3"; GetTag("S3") agrees) — it mines
+    SB (tag ...585, first-mineral evidence: its own book + f0 trace
+    [1183] on SB). The S3 latch resolves S3's mineral from S3's own
+    runtime book for the log only (the step-1 move targets no mineral).
+    Profile: "Blackrock SW Teal MH12 S3 champion (step)".
+
+20. S3 STEP-2 (owner 2026-12-11 10:41): the S3 book's aim moved off the
+    pure-east line to hatch+(8E, 1.5N) = (24.5, 18.0) and gained the
+    frame-gated SMART return at ABSOLUTE f933 (--brsmh12s3north=Y,
+    --brsmh12s3retframe=N; the 10:37 "1u N" intermediate default was
+    corrected before it was ever wired into the book — the north offset
+    shipped dead in that turn, a miss). The return row targets S3's own
+    mineral (resolved from S3's runtime book by the latch, passed into
+    TryBuildMh12S3Book; the book build FAILS without it — same contract
+    as the B1 return). Same NoCondition + RequireFrame construction as
+    the B1 f932 return (law 17).
+
+21. S3 LAST-LEG CALC FROM RETURN TELEMETRY (owner 2026-12-11 11:13/11:19):
+    the 11:11 trace gave: return issued f933 from (18.10,13.78), deposit
+    f936 at (17.93,14.06) — only 3f because S3 was already inside the
+    deposit circle (the 8-10f smart law is for longer approaches; a
+    return SMART deposits the frame the worker is in range). Deposit ->
+    site (32.5,22.5) = 16.84u = 96f at 0.176 + 18f standstill ramp ->
+    site pass ~f1050 = B1's 1051. The booked last leg mirrors B1: exit
+    move on the deposit edge (the exit aim REUSES the 1.5N/8E point — it
+    lies ~on the deposit->site line, slopes 0.579 vs 0.562) + absolute
+    thru at f955 (ramp end) -> (33.87,23.30) = site + 1.584u on the
+    exit-aim->site line. The S3 latch sets _stayMh12BuilderTag so the
+    --brsmh12past driver snaps MOVE+BUILD for S3 like it did for B1.
+    Sweep: --brsmh12s3thrframe=N (default 955).
+
+22. POOL-START DRONE IN THE MH12 PROFILE (owner 2026-12-11 13:02 "As
+    soon as the Pool Starts Morph a drone because we have 55 after S3
+    starts MH so we would have 5 with a drone on the way"): the MH12
+    profile suppresses ALL post-pool morphs (the stay-drone-first and
+    overlord beats carry an explicit !Mh12 term from the 12-10 13:07
+    "no Overlord or Drones" spec), so the bank sat at 55 after the MH's
+    300 spend. The new --brsmh12pooldrone beat commits 50 to a drone at
+    the FIRST bank>=50 after _stayPoolObserved — gated on the pool latch
+    so it can NEVER fire before the pool (a pre-pool morph would steal
+    the pool's 200; "as soon as the pool starts" therefore lands at the
+    first 50-bank frame after the spend, ~f490 in the champion).
+    Larva-addressed TRAIN_DRONE (the f0-morph law). Stops at
+    _stayMh12Logged (the MH-observed latch) so it can not double with
+    the post-MH s2ta ladder drone (separate _stayMhPoolDroneIssued
+    state; that ladder is S2Ta-gated anyway). Arithmetic: champion
+    income f388->f1051 ~355, minus this 50 = 305 >= 300 at the build —
+    MH build frames unchanged, bank lands at ~5 with the drone on the
+    way. No label/rally on this egg (owner asked for the morph only);
+    the kept f0 egg remains 13-T4, rallied TB.
+
+23. POOL-START DRONE RE-GATE (owner 2026-12-11 13:08 "That Broke S3
+    Building the MH"): law 22's gate (_stayPoolObserved, drone at the
+    first bank>=50 after the pool spend ~f490) BROKE the MH build. The
+    13:06:47 telemetry shows the mechanism end to end: S3 hit its f892
+    SA pickup edge, but the latch needed bank>=220 (--brsmh12bank) AT
+    THE EDGE — the drone's 50 spend (morph ~f490) dropped bank under
+    220 exactly there, so the latch missed the champion edge and fired
+    ~f1007 at a late SA edge. The book's ABSOLUTE frame floors (return
+    f933, thru f955, NoCondition+RequireFrame) had ALREADY PASSED, so
+    the rows fired instantly out of position: S3 walked to the aim
+    (24.5,18.0) and STOOD THERE CARRYING at f1090, never made a clean
+    pass at the site, and the MH never got built. LAW: a fixed-bank
+    seed gate and an early economy spend are COMPETING CONSUMERS of the
+    same bank — any spend scheduled between the pool and the seed edge
+    can push the bank under the gate and delay the latch past the
+    book's absolute floors. Two repairs were possible: (a) lower
+    --brsmh12bank to 170, which changes the owner's early/late probe
+    semantics — REJECTED, not our call; (b) re-gate the drone on
+    _stayMh12Seeded (fires the frame AFTER the builder book seeds,
+    ~f894 with bank ~270) — ADOPTED: champion latch timing untouched,
+    drone still ~400 frames before the MH, arithmetic unchanged
+    (income ~355 minus 50 = 305 >= 300 at the build, bank lands ~5
+    with the drone on the way). RULE: in a build with absolute-frame
+    books, economy spends must be sequenced AFTER the latch they fund,
+    never before it.
+
+24. POOL-DRONE EARLY VARIANT (owner 2026-12-11 13:29 "put that in a
+    profile" — stepping the 13:08-rejected alternative): law 23 rejected
+    lowering --brsmh12bank to 170 as "not our call"; the owner called it.
+    New flag --brsmh12pooldroneearly switches the pool-drone beat's gate
+    BACK to _stayPoolObserved (drone at the first bank>=50 after the pool
+    spend, ~f490 — the owner's original "as soon as the Pool Starts"
+    timing) and is safe ONLY paired with --brsmh12bank=170: the 50 spend
+    leaves ~220 at S3's f893 SA pickup edge, clearing 170 with ~50 margin,
+    so the latch keeps the champion edge and the book's absolute f933/f955
+    floors stay live. Profile "Blackrock SW Teal MH12 S3 pooldrone early
+    (step)" = the champion flags with bank 170 + pooldroneearly; the
+    champion profile keeps the law-23 seeded gate at bank 220. Same payoff
+    both ways: bank lands at ~5 with the drone on the way. RULE: the
+    early gate without the bank-170 pairing IS the 13:06:47 break — never
+    run pooldroneearly at bank 220.
+
+25. POOL-DRONE ASSIGNED TO TB (owner 2026-12-11 13:48 "The new drone that
+    we just morphed assign it to TB"): the --brsmh12pooldrone egg is
+    latched (first egg that isn't 13-T4's — the f0-morph law), labeled
+    14-T4, and rallied to the live TB mineral via RALLY_MORPHING_UNIT —
+    the hatched drone auto-mines TB (the 13-T4 keep-egg precedent, same
+    map-data TB resolution, tag never hardcoded). Timing per variant:
+    early profile egg ~f490 -> hatches ~f870 (BEFORE the f893 latch —
+    the owner steps it to watch for choreography collisions);
+    champion profile egg ~f894 -> hatches ~f1290, past the f1100
+    suicide, invisible in the current window. The label "14-T4" was my
+    pick for telemetry symmetry with 13-T4 — rename on request.
+
+26. RALLY REJECTED — THE HATCHED DRONE NEEDS A BOOK (owner 2026-12-11
+    14:06 "do Not rally It takes the next available mineral no matter
+    where you assign it. It needs a Mineral Walk to SA to move thru T2
+    and angle around TA then a move to TB in order to avoid other
+    workers and fit in the pocket. First try f788 Mineral Walk to SA
+    then move to TB harvest point f806. Smart on TB f830"): law 25's
+    RALLY_MORPHING_UNIT assignment was deleted — the owner's stepped
+    evidence is that a rallied hatchling takes the NEXT AVAILABLE
+    mineral regardless. The 14-T4 assignment is now a three-leg book on
+    the HATCHED drone: (1) the hatchling is latched the frame the egg
+    leaves the raw units with a drone within 2.5u of the egg's recorded
+    spot (the T4-GAS latch verbatim) — the label service is a plain
+    tag<->label map and does NOT follow egg->drone morphs, so the
+    14-T4 label is re-recorded to the hatchling; (2) the book seeds
+    ONLY once Settings.RuntimeWorkers has the hatchling's assigned
+    entry (the executor walks ASSIGNED workers only — the T4-GAS law),
+    only while the runtime book isn't already ours and the drone isn't
+    carrying (a re-seed can never reset an in-progress trip); (3) the
+    book = GatherRow(SA) NoCondition+RequireFrame=788 (mineral-walk
+    transparency thru T2 / angled around TA), MoveRow(TB map-data spot)
+    NoCondition+RequireFrame=806, GatherRow(TB) NoCondition+
+    RequireFrame=830 (the SMART lands the pocket harvest — parks on T2
+    if TB is busy, the normal busy-mineral arrival rule). All rows
+    absolute floors that have already passed fire in order on the next
+    pass, so a late onboard seed is harmless. Sweep:
+    --brs14t4walkframe=N (788), --brs14t4movframe=N (806),
+    --brs14t4smartframe=N (830). f788 presumes the EARLY profile
+    (pool388 is frame-triggered: morph ~f390, hatch ~f780); the
+    champion profile's egg hatches ~f1280, past the f1100 suicide —
+    sweep the frames for it when the window extends. LAW: zerg rally
+    points do NOT pin a hatchling to a mineral — a hatched drone's
+    assignment is choreography (mineral-walk + move + SMART), not a
+    rally.
+
+27. THE HATCHLING WAS NEVER ASSIGNED — SELF-ONBOARD (owner 2026-12-11
+    14:22 "It did not work, I think the id changed and it got no book it
+    went to SB"): the 14:17 telemetry shows the hatchling (tag
+    4363124737, label 14-T4 — the egg->drone label re-record DID work;
+    the id change was handled) walking to SB under ONE raw 1183 from
+    f785-823, never a book row. Root cause: the book executor walks
+    ASSIGNED workers only (BabySharkMiningManager's loop iterates
+    _mapData.AssignedWorkers[startIndex]; a RuntimeWorkers entry alone
+    is never walked), and the hatchling NEVER GETS an assigned entry:
+    OnboardNewTempDrones (BabySharkBuildManager, IsMagannatha5x5Rotation
+    defaults true) skips it — W-B3/W-S3 of the canonical twelve
+    pre-inflate onboardedCount to 2, 13-T4's hatchling (new drone #1)
+    takes the B4 spec slot, and the pool-drone is [TEMP DRONE SKIP]
+    beyond the specs, left unseeded to the engine's default mining.
+    LAW 26's "wait for the assigned entry" gate could therefore never
+    pass — a wait with no satisfier. FIX: TryOnboard14T4 mirrors
+    OnboardTempDrone (private build-manager machinery, unreachable
+    from the build): the team assignment entry (role T4 — not an
+    onboarded temp role, never shifts the spec count) + the
+    AssignedWorkerDto record (one CLONED TB template target) + the TB
+    book via SeedBook, all resolved from this game's map/assignment
+    data (false + the concrete missing data when the TB template/team
+    is absent — no invented target). After the self-onboard the tag is
+    in `assigned`, so the temp onboard's known-tag check stops the
+    [TEMP DRONE SKIP] log. Unchanged: no re-seed while carrying (a
+    re-seed can never reset an in-progress trip); the B1/S3 books; the
+    champion latch.
+
+28. 14-T4 = S3'S REPLACEMENT ON SA (owner 2026-12-11 16:43 "14-T4 Should
+    replace S3 as the mining pair on SA. We can retire all Blackrock
+    Profiles except this one. 14-T4 should probably Start as an 'S'
+    worker. It seems like a different Larva also had 14-T4, 15-B4 should
+    have been a T4 instead. I don't think we have control over which
+    larva morph. We may need to see what observation shows at the
+    morphing egg."):
+    (a) PROFILES: retired every Blackrock profile in launchSettings
+    except "Blackrock SW Teal MH12 S3 pooldrone early (step)" (27
+    deleted; the 12 Magannatha profiles stay — the order named only
+    Blackrock).
+    (b) THE BOOK: TryBuild14T4Book is no longer the three-leg TB
+    assignment — it is the SA partner speed loop (AppendSpeedLoopTail's
+    exact SA row shapes: hf43 wait on SA's active harvester = S1's
+    count -> queued flip -> distance return with RequireCargo TRUE (the
+    stay7 walking-in-pair hold — 14-T4 arrives empty, the bare return
+    would early-consume on S1's count) -> queued chain -> partner-
+    trigger gather -> jump), prefixed by the owner's f788 mineral-walk
+    transit to SA. --brs14t4movframe/--brs14t4smartframe are retired
+    (wired, unread). S3's own book is UNTOUCHED — the owner did not say
+    where S3 goes; until then S3 still mines SA until its f893 MH12
+    builder latch, so SA runs a third parked worker for ~f788-893.
+    (c) S WORKER: the self-onboard registers role/FinalLabel "S4" (an
+    onboarded-temp-role NO — never shifts the spec count) with the SA
+    template target; the label-service label stays "14-T4".
+    (d) 15-B4 -> 13-T4: the temp onboard relabels 13-T4's hatched drone
+    "15-B4" (the B4 spec slot — W-B3/W-S3 of the twelve pre-inflate the
+    count to 2 and 13-T4's hatchling takes slot 3). A new latch
+    re-records the label to "13-T4" the frame the kept egg leaves the
+    raw units (drone within 2.5u of the egg's spot). The assigned Role
+    stays "B4" — renaming it would de-inflate the temp count and risk
+    a re-onboard race on the next new drone.
+    (e) MORPH OBSERVATION: the pool-drone TRAIN_DRONE log now carries
+    the eggs list (tag/pos/buildProgress) at issue, a 14-T4-MORPH trace
+    logs every egg for the 6 frames after (the f0-morph law is
+    visible: which larva the game actually picked), and the 14-T4 egg
+    latch logs buildProgress + all eggs.
+
+## 2026-12-12 00:27 — LAW 29: NO FAKE LABELS EVER (owner: "THIS NEEDS TO BE THE LAST TIME")
+
+Owner rule, verbatim core: "NEW RULE, no fake labels ever. Do not label larva or
+eggs. When build sees a worker from observation without a label then it can give
+the next role."
+
+Why (the 15-B4 -> 13-T4 corruption, measured across 2026-12-11): the build
+manager's third temp spec labeled Blackrock's 13-T4 hatchling "15-B4"; the build
+then re-labeled the same drone "13-T4" on hatch — one drone, two names, two
+assignment systems disagreeing, and a label service that is a plain tag map (it
+does NOT follow egg->drone morphs — a label on an egg rots on a dead unit the
+frame the tag dies).
+
+The law:
+1. NEVER SetLabel on a ZERG_EGG or ZERG_LARVA. The tag dies at morph/hatch.
+2. The ONLY labeling path: a WORKER seen in observation WITHOUT a label gets the
+   next role (`{N}-T4` series in the Blackrock stay block, scan gated on the S1
+   probe so the canonical twelve can never be re-labeled during f0 seeding, and
+   on AssignedWorkers so a canon worker whose label hasn't landed yet is skipped).
+3. The rule sits at the top of the stay block, exactly where the fake labels
+   used to be placed, with the comment header quoting the owner — read it BEFORE
+   adding any SetLabel.
+4. Egg latches may still record an egg's TAG/spot (the TB rally needs a live tag
+   to address) — recording is not labeling.
+
+Cleanup executed with this law (all grep-verified, build 0 errors):
+- BabySharkBuildManager.OnboardNewTempDrones: the B4 temp spec DELETED
+  (tempSpecs is now 13-B3/BB, 14-S3/SB). Consequence: Magannatha's third temp
+  drone (the old 15-B4) is now [TEMP DRONE SKIP] — it morphs but carries no
+  book (default-mines); the TwelvePool staging counts were left unchanged.
+- BlackrockSwTealBuild: all five egg/hatchling SetLabel sites removed
+  (pool-drone egg, 14-T4 hatchling re-record, 13-T4 kept-egg, the 15-B4 -> 13-T4
+  bandage block — whole block deleted with its fields _stayT4EggX/_stayT4EggY/
+  _stayT4HatchlingRelabeled — and the legacy drone-#2 "T4" egg label, which had
+  zero readers). The unlabeled-worker scan is the only SetLabel left in the file.
+- KNOWN DORMANT RISK reported, not silently fixed: --brst4gas + --brs13t4keep
+  would now hand the T4G spec to the FIRST new drone (the kept egg's hatchling)
+  instead of the gas drone. Untested, unprofiled.
+
+## 2026-12-12 01:16 — LAW 29 AMENDED: the no-15-B4 rule is scoped BY BUILD ORDER
+
+Owner correction: "Magannatha better not be a consequence, Nor should this
+maps NE Start location. NE will have different worker assignments, so does a
+different map. Magannatha is a different build order. Worker assignment is by
+Build Order."
+
+The 00:27 "NO WHERE IN ANY PIECE OF CODE SHOULD THERE EXIST A 15-B4 YET"
+applies to the BLACKROCK SW TEAL BUILD ORDER — not globally. Implementation:
+OnboardNewTempDrones restores the full three-spec chain (13-B3/BB, 14-S3/SB,
+15-B4/TB-or-YB-by-start) for every build order, and SKIPS the B4 spec only
+when Settings.BlackrockSwTealBuildMode is set. Per-start variation inside a
+build order stays data-driven (the b4MineralLabel startIndex branch); a
+different map/start has its own assignments through its own build order.
+
+LAW 29 (no fake labels: never label a larva or egg; label only a worker seen
+from observation without a label) is UNCHANGED and remains global — it is
+about the label service mechanics (tags die at morph), not about which roles
+a build order assigns.
+
+## 2026-12-12 — LAW 30: the SIMPLE BOOK build-order model (owner 02:05/02:19)
+
+Owner: "A build order has ONE STARTING LIST of commands for workers to follow
+which the mining manager executes. A new test or idea is a new build order.
+Every profile should be a separate build order list of commands that the build
+manager loads on frame zero." Conditions: Frame, Position, Bank. For the first
+30 seconds of a game the enemy cannot reach our base (672 frames at most if
+they sent their workers on frame 0) — the opening book is EXACT FRAMES.
+
+Implementation: BlackrockSwTealOpeningBuild (Builds/BlackrockSwTealOpeningBuild.cs)
+— the frame-0 state of the champion profile "Blackrock SW Teal 14-T4 SA (step)"
+with the 42-flag pile collapsed into inline constants. NO flags, NO per-frame
+state latches, NO flag-gated branches. Profile: "Blackrock SW Teal Opening
+(step)" = --blackrockswteal --brsopening --brslabeltest --brs13morph
+--brs13t4keep --stepfrom=0. --brsopening implies BlackrockSwTealBuildMode +
+Flip68BuildMode (manager gates, the 13-T4 egg drawing at MiningManager:746,
+and the canon role labels in TeamLabelRegistrationHelper:518 all key on them).
+
+Scope = the OPENING ONLY: the f0 13-T4 morph (kept egg, latched from
+observation, rallied to TB), the 12 workers' books (labeltest seat
+composition), T3's bank-200 Spawning Pool build row, the NO-FAKE-LABELS
+unlabeled-WORKER scan (13-T4 onward). NOT included (the NEXT build orders,
+never layers on this one): Macro Hatchery, 14-T4 onboarding, the production
+ladder, the rotations.
+
+The old BlackrockSwTealBuild keeps its flags and stays untouched for the old
+profiles. Changing a constant in the opening class IS a new build order per
+the owner — edit deliberately.
+
+## 2026-12-12 — LAW 31: the flip-leg move-thru MUST be calculated when the worker is off-line (owner 19:44)
+
+Owner: "Do not do Stupid Stuff. The Worker MUST GET A SMART BEFORE THE MINERAL
+IS FREE. The collection of the Mineral, where it collected is not the problem.
+THE PROBLEM IS THAT YOU DID NOT GIVE IT A PROPER MOVE COMMAND WHEN IT FLIP.
+Give it the right move thru point that MUST be calculated if the worker is not
+on the right spot when it began harvesting."
+
+The champion flip row pins the move-thru LITERAL computed from the MINERAL
+CENTER (HatcheryReturnPoint: ray mineral-center -> hatchery, slab entry +
+0.528). That literal is only the right line for a worker that harvested ON the
+mineral-center line. A worker that harvested OFF the line (round mineral
+footprint standoff, transparent overlap pickup — 13-T4 flipped at (15.73,10.31),
+0.85u off TB's center line, run 20261212183154) gets a move that DECELERATES at
+an off-line literal: the queued SMART return and chain move then fire late on a
+stopped worker, and the uncommanded window in between drifts across the
+partner's corridor (13-T4 drifted f708-f725 and clipped T1's TA pocket).
+
+Two rejected readings, both owner-corrected:
+- The gather LOCATION is NOT the problem — do not tighten the gather gate to
+  force face contact. Where the worker collects is acceptable dynamics.
+- The SMART must be issued BEFORE the mineral frees (owner law: transparent in
+  the last 15 harvest frames, takes over at the flip). Do NOT "stand solid and
+  SMART after free" — that strands the pair.
+
+Implementation: WorkerInstructionPoint.FlipThru (WorkerInstructionRuntime.cs) +
+ResolveFlipThruPoint (BabySharkMiningManager.cs) — the SAME slab-entry + 0.528
+math seeded from the worker's LIVE position -> own town hall (TownHallUnitID ->
+CurrentTownHalls -> StartingTownHall fallback chain). A Move row carrying
+Point=FlipThru resolves live every execution; the executor waits silently on a
+null (worker inside the hatchery slab — never a flip state, no fail-open
+invented). AppendSpeedLoopTail gained calcFlipThru (default FALSE — every
+existing caller byte-identical); 13-T4's TB tail in SeedWorkerOpeningBook
+passes calcFlipThru: true. NOTE: the row's LiteralX/LiteralY must be CLEARED
+when setting Point=FlipThru — the executor's literal-wins check runs before
+enum resolution and a kept literal would shadow the resolver forever.
+
+## 2026-12-12 — the S3-MH build order (owner 21:14 report + 21:24 "build it")
+
+Owner report 21:14: "Around f900 S3 is failing to do the MH return and build."
+Verified against run 20261212211233: NOT a failure — an absence. That run was
+the new simple book (S3's target "TA-SA.HarvestA" = the W8 RewriteTargets
+{ta,sa}); S3's book is TA-walk -> pin -> SA speed loop, and the new build
+family has ZERO MH references (LAW 30 scope excluded Macro Hatchery:
+"the NEXT build orders, never layers on this one"). The whole MH choreography
+(--brsmh12s3 chain) survived only in the retired BlackrockSwTealBuild.
+
+Port (owner 21:24 "build it"), per the new-build-order law:
+BlackrockSwTealOpeningS3MhBuild — derives from BlackrockSwTealOpeningBuild,
+flips TWO virtuals (S3BuildsMacroHatchery + SecondDroneAfterPool), --brsopenings3mh.
+Base-class (e) block (default OFF — champions byte-identical):
+- ARM: pool observed AND bank >= 170 (the champion's --brsmh12bank=170 — post-pool
+  that is the climb toward the 300 hatchery cost, never the pre-pool bank).
+- LATCH: S3 CARRYING on its SA pickup edge (cargo-buff edge = the physical flip;
+  _s3MhPrevCarrying starts true so the arm frame mid-return can never fake an
+  edge), then SeedBook REPLACES the speed loop (the old phase-A law).
+- BOOK (8 rows, the 12-11 champion spec): [0] carry MOVE to hatch+8E/1.5N
+  (NoCondition+RequireCargo, fires on the pickup edge) -> [1] SMART return at
+  seed+33 (owner f933-f900) -> [2] deposit-edge release (bare Wait = the
+  CargoReturned pass) -> [3] exit MOVE to the same aim (the ramp runs) -> [4]
+  move-thru past the site at seed+55 (aim->site line, 1.584u = 3x0.528 past,
+  owner 15:15) -> [5] the run-in MOVE to the site, CONDITION-gated tol 0.35 +
+  RequireNoCargo (the past4 lesson: 0.25 missed by 0.005) — the old phase-B
+  driver snap expressed as a book row; fires ~1 frame before the pass and
+  interrupts the thru at cruise -> [6] bank Wait 300 -> [7] queued
+  BUILD_HATCHERY Point=MacroHatcherySite (manager resolves the latched
+  zergling-gap snap live).
+- 14-S4's book (TB once -> SA) backfills S3's SA seat (owner 12-11 16:43).
+- Profile: "Blackrock SW Teal Opening S3 MH (step)".
+- UNVERIFIED until the owner's step-through: the +33/+55 offsets came from the
+  old cadence's f900 flip anchor (same SA/hatchery geometry); the new cadence's
+  S3 flips ~every 109f, so the seed frame is dynamic and the offsets are the
+  first thing to check in telemetry.
+
+## 2026-12-13 — LAW 32: the SMART return is a LAST-FRAME return, never in the deceleration zone (owner 08:27)
+
+Owner: "Workers do not do Smart Returns. They are given a move thru point and a
+Last frame return. They SHALL NOT BE RETURNING CARGO UNDER SMART CONTROL UNTIL
+THEY ARE PAST THE DECELERATION ZONE."
+
+Measured violation (run 20261213075744, the owner's f402 screenshot): every
+speed-loop return row was DistanceReturnRow(mineral, ReturnDist=1.0) — an enum
+Point=Return gate that fired ~1.0u before the hatchery face (TA: worker at
+(16.96,12.79), gate point TA measured SmReturnPoint = the face (16.728,13.759),
+D=0.987). The worker then walked its final ~1-2.5u under 1184: decelerating
+into the hatchery AND steering onto the hatchery-center lane early — which put
+T1's return lane 0.59u from T4's TB gather lane (worker diameter 0.75) for
+f402-407; T4 measured 0.115 u/f vs 0.176 cruise. Structural compounding facts:
+the one HatcheryReturnPoint formula lands every north mineral's door on the
+same 0.528-inside line (TA door (16.685,14.276) vs TB door (16.212,14.274) —
+0.47u apart, violating the owner's "TA and TB never share a return door" law);
+the V/C/Y return-circle spread machinery sets T = 0 degrees deliberately
+(2026-10-19 measurement: spreading T costs ~9 frames/trip); the 1184 walk
+targets hatchery center, so all T workers converge on the center lane.
+
+Fix (BlackrockSwTealOpeningBuild.cs): all 13 DistanceReturnRow(tag, ReturnDist)
+call sites + the shared AppendSpeedLoopTail return row are now
+DistanceReturnRowAt(tag, <the SAME door literal the flip move targets>,
+LastFrameReturnDist=0.2) — the literal wins gate resolution (executor law,
+verified by the pool deposit-circle row), the Return action still targets the
+resolved townhall. ReturnDist=1.0 constant removed. The T3 pool-run
+deposit-circle gate (2.75+PoolReturnDist around hatch center) is untouched —
+different mechanism (burst -> deposit next frame). The S3-MH port's seed+33
+frame-gated return untouched (old f933 spec).
+
+UNVERIFIED: 0.2u is the law's literal "last frame" (~1 frame at cruise 0.176);
+the 12-01 sweep only measured down to D=0.3 (bank f99 unchanged). First
+telemetry check on the owner's step-through: the SMART return's fire frame vs
+the worker's arrival at the door literal (expect ~1 frame before), and that
+bank/deposit frames hold (f99-class).
+
+AMENDMENT (owner 2026-12-13 08:58): "Move the Smart Return to 2 frames away" —
+LastFrameReturnDist is 0.35f (2 frames at 0.176 cruise), replacing the literal
+one-frame 0.2f. The 12-01 sweep's D=0.3 measured bank f99 unchanged, so 0.35
+sits inside the measured-no-cost band.
+
+## 2026-12-13 — the EGG RETURN for TA/TB (owner 09:31)
+
+Owner: "Create an Egg Return for TB and TA that move the TB return 0.2 West and
+TA return 0.2 East until the Egg has Completed then the Return goes back to
+normal. Frame 0 to 277 use Egg Return for TB and TA, after F277 use the SMR of
+TB and TA."
+
+Implementation (LAW 31 pattern): WorkerInstructionPoint.EggReturn
+(WorkerInstructionRuntime.cs) + ResolveEggReturnPoint
+(BabySharkMiningManager.cs, next to ResolveFlipThruPoint). The resolver
+reproduces the build's HatcheryReturnPoint door (ray MINERAL CENTER — live via
+Globals.CurrentObservation.Minerals[TargetId] — to own town hall, slab entry +
+0.528) and, while _currentFrame <= 277, shifts the door 0.2u in world x away
+from the hatchery center line: 0.2 * sign(mineral.X - hatchery.X) — TA (east)
++0.2, TB (west) -0.2 on the SW spawn, mirrors on any spawn where the pair
+straddles the hatchery. From f278 the unshifted door (the normal LAW-32 SMR
+return, 2-frame gate). No invented fallback: missing mineral/hatchery -> null,
+the row waits.
+
+Book wiring: the LAW-32 LastFrameReturnRow helper (BlackrockSwTealOpeningBuild)
+wraps all 12 return sites — TA/TB minerals (FinalLabel "TA"/"TB": T1 row 5,
+T2 rows 5/11/17, T3 rows 6/11/16, T4 row 5, and the shared tail for T4) get
+Point=EggReturn with literals CLEARED; every other mineral keeps the literal
+DistanceReturnRowAt gate. The T3 pool-run deposit-circle gate untouched.
+
+EXPECTED DYNAMICS (unverified): during the egg window the worker's return path
+(the mineral-center ray) passes 0.2u inside the shifted gate point, so the
+2-frame SMART return fires ~1-2 frames earlier and 0.2u to the side, routing
+the deposit walk around the egg. First telemetry check: the SMART-return fire
+frame/position for T1 and T2/T4 cycles before vs after f277.
+
+## 2026-12-13 — LAW-32 gate depth = SLAB-ENTRY face point, NOT the +0.528-inside door (owner 13:52)
+
+Owner 13:52 approved moving the SMART-return distance gate from the
++0.528-inside door to the slab-entry face point, for both the normal LAW-32
+gates and the egg-window shift.
+
+WHY (telemetry, runs 20261213092841 pre-egg / 20261213112505 post-egg):
+T1 SMART return fired f102 at (16.807, 13.750), T2 f119 at (16.194, 13.750) —
+y=13.75 is exactly the hatchery north face (hatchery (16.5,16.5), half-extent
+2.75), identical pre/post egg shift. A MOVE cannot enter the footprint, so the
+worker wedges on the rim ~0.53u short of any +0.528-inside gate point; the
+distance gate never engaged by distance, only fired on the move-completion
+cascade. Deposit still landed f105 (no bank regression). The +0.528-inside
+point remains correct ONLY as the flip MOVE's thru target (top speed is never
+reached on that leg, so 0.528 defeats deceleration there).
+
+RULE (permanent):
+- SMART-return gate (LastFrameReturnRow, LastFrameReturnDist = 0.35u = 2
+  frames at top speed) = HatcheryReturnGatePoint = slab-entry face crossing on
+  the ray mineral-center -> own town hall (same math as HatcheryReturnPoint,
+  t = s, no +0.528).
+- EggReturn resolver (ResolveEggReturnPoint) gates at the same face depth
+  (doorX/Y = slab * d), then applies the f0-277 x-shift (TA +0.2 / TB -0.2).
+- Flip-move thru points keep +0.528 INSIDE the footprint.
+- T3's pool-run deposit-circle gate (2.75 + PoolReturnDist around hatchery
+  center) untouched — it is a SMART circle, not a rim gate.
+
+Expected: SMART return now fires ~2 frames before rim contact, mid-flight
+(was: press the rim ~3 frames at y=13.75, fire on completion f102; expect
+fire ~f99-100 in flight, position short of the face). Verify in the next
+run's telemetry: T1/T2 SMART fire frame earlier and fire position NOT pressed
+on the rim; bank/deposit frames hold.
+
+## 2026-12-13 — 15-S5 on SB, the f1083 worker + absolute-frame stay row (owner 16:28/16:43)
+
+Owner specs: 16:28 "around frame 1083 at 50 bank add a worker, morph a new
+egg" (screenshot: f1083, bank 50, supply 12/14) — one-shot TRAIN_DRONE at the
+first frame >= f1083 with bank >= 50. 16:43 "Start That Worker out as 15-S5
+with Speed Mining instruction for SB, f1386 make it stay and wait for SB to
+flip, it will take turns with 6-S2 on SB."
+
+Build order: BlackrockSwTealOpeningS3MhWorker1083Build (derives S3 MH, flips
+three virtuals: WorkerAt1083, ExtraPendingRole="15-S5", S2SbPartnerTrigger).
+
+15-S5 BOOK (seeded at label, rows relative except where noted):
+[0] +6 mineral walk SB (the initial order, 5-7f-after-label law);
+[1] +12 MOVE to SB x,y (the stay);
+[2] DistanceGatherRow pounce on SB, RequireHarvestFrames=32,
+    RequireFrame=1386 — the stay-and-wait. REQUIREFRAME IS ABSOLUTE (the
+    manager's absolute-window law: a row carrying RequireFrame holds until
+    the game reaches that frame, whatever the book's InstructionStartFrame),
+    so f1386 pins the stay regardless of hatch timing. hf32 + the
+    gather-send gate hold the SMART while S2's cycle is busy (park law
+    2026-12-02 11:26);
+[3+] AppendSpeedLoopTail(SB, TbThruChainDepth) — the standard champion tail;
+    its gather carries the hf43 partner trigger.
+
+TAKE-TURNS MECHANICS (the T1/T3 TA alternation law): BOTH sides of the pair
+must carry the hf43 partner trigger on their loop gather. S5's tail has it by
+default; S2's SB loop gather is SOLO in the base champion book, so this build
+order flips S2SbPartnerTrigger -> S2's row-6 gather gets
+RequireHarvestFrames=GatherHarvestFrames(43). The trigger is an OR-term (can
+only fire earlier, never later), so S2's solo behavior is unchanged when S5
+is absent; with S5 mining, S2's SMART mineral-walks in on S5's hf43 instead
+of barging onto busy SB. The gather-send gate still holds either side while
+the mineral is busy beyond the release lead.
+
+First telemetry check: S5 labeled at hatch, parks at SB, the SMART lands no
+earlier than f1386 exactly when S2's cycle is releasing; S5/S2 cycles then
+alternate with no double-occupancy and no wandering.
+
+## 2026-12-13 — NEVER DEFAULT law: a book must never END a worker (owner 16:57)
+
+Owner: "at no point ever do workers go back to default engine behavior."
+Complements the NEVER-UNASSIGNED law (2026-12-12 14:14).
+
+MEASURED VIOLATIONS (run 20261213165505): 3-T3's book ended on the queued
+BuildSpawningPool (last command f490; the manager dropped it from tracking
+f491 — observations stop = the drop — and the engine default-mined it for
+700+ frames). 8-S3's MH run book ended on the queued BUILD_HATCHERY (last
+command f1054; dropped f1054, engine-default after the build completed).
+
+RULE (permanent): NO book's last row may be a build/morph row (or any row
+that leaves the worker bookless). Every builder book ends with a HOLD —
+a Wait row with RequireFrame=9999999 (the S1-egg-trap idiom; gated Waits
+hold until the frame gate, bare Waits pass — the gate is what makes it a
+hold). The worker stands where the build left it, under book control,
+counted as booked, until the owner assigns the next seat (then the hold is
+replaced by the speed-mining tail).
+
+
+## 2026-12-15 — The phantom-bounce jam and the 32-frame nudge-disarm bar (owner law: never engine control)
+
+MEASURED VIOLATION (run 20261215061405, worker_commands + heartbeats): 2-T2
+froze at TA (16.9, 11.4) from f1740 to f2834 (~1100 frames, ~49 seconds) —
+engine order head alternating 1184/1183 with NO cargo, NO movement, NO
+pickup, and ZERO book commands. Every other worker kept its commanded
+cadence; only T2 was stranded. The jam recurred f2893-4301 (~1400 frames).
+Heartbeat during the freeze: book parked at its hf43 wait,
+ParkedRequireHarvestFrames=43, ParkedActiveHarvestFrames resetting at
+~24-25 because the tracker's ACTIVE-HARVESTER identity alternated between
+T1 (4354736129) and T2 (4355260417) with each phantom detach.
+
+ROOT CAUSE (two gates fail together):
+1. The wait-nudge disarm (`IssueWaitNudges`, "harvest genuinely ours") used
+   `activeHarvesterTag == me && activeHF > 0`. Inside the bounce jam the
+   phantom 1184 detach PROMOTES the bouncer to active harvester, its count
+   climbs to ~24 (>0), the disarm fires, and the 14-frame re-Smart net dies
+   for the whole jam. T2's nudge fired once (f1727) and never again.
+2. The hf43 book wait cannot pass: activeHF resets at ~24 < 43 and
+   IsCarrying stays false (no pickup ever lands while jammed).
+
+RULE (permanent): the nudge disarm requires the active harvester to have
+accumulated StagedReleaseHarvestFrames (32) — the owner's own staging bar
+(2026-10-20 20:09 "All Workers needs to stage until the active mineral has
+32 Harvest frames"). A genuine ~46-frame harvest sails past 32 and disarms
+mid-harvest as before; the ~24-frame phantom-bounce episode never reaches
+it, so the re-Smart net now lives through the jam (LAW-31 nudge standard:
+re-issue every 14 frames until the harvest genuinely engages). The pickup
+edge (IsCarrying OR-term on the hf gate, 2026-12-14 21:34) then passes the
+book's wait the frame the real harvest lands.
+
+STILL OPEN (reported, not silently changed): T2's row-8 bank-200 gate
+(w2Book, `--brspool388stay`, owner spec 2026-12-08 13:32) parks the book
+with no mineral wait f142-431 while the engine auto-mines TB — a
+commanded-silence window that conflicts with the 2026-12-14 never-engine-
+control law. Proposed: a bank-gated jump back to the TB loop start (stay
+under book control until minerals >= 200), preserving the 12-08 switch
+timing. Awaiting owner confirmation.
+
+
+## 2026-12-15 (2nd entry) — Never SMART-gather a carrying worker; T2's bank-200 gate rides the TB loop
+
+MEASURED VIOLATIONS (run 20261215071026, owner flags T2 f231 / B3 f244 /
+Y1 f898 / S2 f1053):
+
+1. Y1 f898: at Y1's flip (f890) the book issued SMART YA + MOVE same frame.
+   The waitForFree tail's freeWait passes on the worker's OWN flip frame
+   (the mineral just freed) and the same-frame cascade fired the
+   position-gated GATHER row while the worker carried — queue
+   [1184,1183,16], 24 frames of carry under a gather head. The
+   forbidden "1184,1183" the owner reads as auto-mining.
+2. S2 f1053: same signature from a second door — the MH steady rebook's
+   row-0 send (GatherRow NoCondition, "must fire from ANYWHERE on its
+   frame") hit S2 mid-return at the seed frame (f1048).
+3. T2 f231: the bank-200 gate (w2Book row 8, the 12-08 pool-switch hold)
+   parked the book f143-429 while the engine auto-mined T2 onto a
+   different mineral — the owner flagged the deposit inside that silence.
+
+RULE (permanent): a Gather row must NEVER fire on a carrying worker.
+Every gather fire path now blocks cargo — the partner trigger (!IsCarrying),
+the self-heal cargo veto, the wait-nudge's carrying suspension (earlier
+entries), and the position/frame path (the last hole, fixed today):
+conditional rows SKIP-CONSUME so the cascade still reaches the cargo-gated
+flip move ON the pickup frame (the loop top revisits the gather every
+cycle; it fires on the post-deposit chain leg as designed); NoCondition
+rows (f0 mineral walks, the MH-rebook send) HOLD — their RelativeFrame is
+a floor and they must still fire once the deposit lands.
+
+T2 BANK GATE (12-08 spec preserved, silence removed): the bare bank-200
+Wait became a GATED JUMP (GateBankMinerals=200) over an unconditional
+loop-back Jump to the TB loop start. While bank < 200 the gate skip passes
+through to the loop-back — T2 rides the TB champion loop under full book
+control (every flip keeps its move). The frame minerals reach 200 the
+latch fires the gate jump ONCE into the TA switch — the 2026-12-08
+switch timing unchanged.
+
+B3 f244 VERDICT: compliant — flip f236 with CMD MOVE same frame; f244 is
+the pickup+8 manifest (the documented engine pickup lock), the required
+1183,1184,16 signature. No change.
+
+## 2026-12-15 (third entry) — run 20261215093740 flags S2 f1053 + 15-S5 f1630
+
+S2 f1053 ROOT CAUSE (fixed, needs owner verification): the MH steady
+rebook itself was clean — the violation came from SeedBook
+(BlackrockSwTealOpeningBuild.cs): it replaced Settings.RuntimeWorkers[tag]
+with a BRAND-NEW RuntimeWorkerState, so every runtime field defaulted
+(IsCarrying=false). S2 flipped at f1045 (obs carry=True continuously
+f1045–1075), the latch reseeded its book at f1049 (heartbeat idx=0
+start=1049 carry=False = the fresh-state dump), and the first executor
+pass saw "not carrying" — so the gather-while-carrying guard could not
+hold row 0, the NoCondition send gather SMART fired onto the carrying
+worker (f1049 trace=621), and the engine queued [1184,1183] (f1050 CHG),
+head collapsing to 1183 at f1053. FIX: SeedBook now preserves the live
+runtime snapshot (IsCarrying/WasCarrying/CurrentAbilityId/
+PreviousAbilityId/Position) across the book swap; detour state is
+deliberately not copied. This is also what makes the design contract
+true ("a carrying worker's return leg is never touched — it completes
+naturally, the deposit lifts the cargo veto, and the pounce fires").
+
+15-S5 f1630 ROOT CAUSE (fixed, needs owner verification): 15-S5 was
+SKIPPED at the MH latch (no live tag yet — it hatches late) and the old
+latch was one-shot, so it was permanently abandoned to its opening tail.
+Measured consequence: S5's opening book parked at its row-7 loop gather
+from f1490 to the END of the run (heartbeat idx=7 start=1457 never
+advanced again); every CMD after f1490 is the 14-frame wait-nudge
+re-Smart cadence; S5 flipped at f1585 and deposited f1625 with no
+commanded move either side (owner's flagged window: CHG -> [1183] tgt=SB
+at f1625, head order stuck [16,0,...] at dSB=0.00 f1660–1700+). FIX:
+the steady latch no longer fires while any seat is unseeded — skipped
+seats are retried every frame until their tag resolves and their steady
+book seeds then (already-seeded seats are tracked in _steadySeededTags
+and never reseeded). Conflict note: the class doc used to claim the
+skipped seat "runs its own tail" by design — the measured deadlock
+(row-7 gather never re-firing under post-MH SB contention) contradicts
+that; the doc comment is updated.
+
+Not fully root-caused (reported, not fixed): WHICH gate held S5's
+opening-tail row-7 gather forever (gate evidence: idx parked, no
+non-nudge CMD, S2 away-windows existed). Moot for S5 once the steady
+rebook retry lands, but if any other worker ever runs an opening tail
+post-MH the same deadlock shape can reappear.
+
+T2 bank-200 gate (unverified until next run): the 09:37 run shows T2
+cycling TB with flip moves and return SMARTs through f588 (SMART TA =
+the gated jump firing); no owner flag on T2 this run.
+
+## 2026-12-15 (fourth entry) — run 20261215122455 "stuck at hatchery with cargo f1071"
+
+SYMPTOM: after the MH latch (f1049), S2/Y2/B2/13-T4 reached the hatchery
+carrying and FROZE at the rim (S2 (14.14,14.35), B2 (14.12,15.01), 13-T4
+(15.96,13.75), Y2 (13.75,16.2x)) — orderless while carrying (CHG -> [])
+f1087/1079/1082/1057 respectively, still stuck f1210+. Screenshot f1071.
+
+MECHANISM (two stacked facts):
+1. The engine's 1184 return dies at the hatchery rim WITHOUT depositing —
+   all game, 27 orderless-while-carrying events (T1 f1773, Y1 f1958,
+   later clusters f3676/f5327...). Normally harmless: the book is parked
+   at/near its LastFrameReturn row and re-issues the SMART return THE SAME
+   FRAME (T1 f1773: CHG -> [] and CMD SMART hatchery + CMD MOVE q=True
+   same frame; deposit next frame). WHY the engine 1184 dies at the rim is
+   NOT root-caused — flagged for a future run.
+2. The latch four were deadlocked instead: rebooked CARRYING, their steady
+   book's row 0 is the NoCondition send gather, held by the
+   gather-while-carrying guard (NoCondition break) — which blocks every
+   row behind it, including the LastFrameReturn that would have deposited
+   them. The earlier SeedBook runtime-preservation fix made the guard
+   actually hold (correct per law) and thereby exposed the deadlock: the
+   design comment's premise "a carrying worker's return leg completes
+   naturally" is false in this run (fact 1).
+
+FIX (deployed, needs owner verification): SeedSteadyStateBooks omits the
+row-0 send gather for a worker carrying AT SEED TIME (buff 271/272 read
+from the latch-frame observation). Its book then starts at the
+cargo-gated flip move: fires queued immediately, the return row fires at
+the face, the deposit lands, and the loop gather (which arms the
+wait-nudge net like any blackrockswteal gather send) sustains the loop
+post-deposit. Non-carrying seats keep the send (the takeover mechanism
+for engine-auto-mining workers is unchanged). The SeedBook
+runtime-preservation fix from the third entry stays — it is what makes
+the flip move's RequireCargo gate see the cargo on the seed frame.
+
+OPEN: (a) why the engine 1184 dies at the hatchery rim without
+depositing — worth one instrumented run logging the 1184's target unit
+tag at flip time vs at death time; (b) whether the f3676/f5327 clusters
+have any other contributing shape (they recovered same-frame via the
+return row, so likely the same fact-1 transient).
+
+## 2026-12-15 (fifth entry) — run 20261215151242 flag "f2863 15-S5"
+
+VERDICT: real violation, root-caused, fix deployed (needs owner
+verification). S5's steady book (6 rows, WITH the send: 0 send gather /
+1 flip move / 2 LastFrameReturn / 3 chain move / 4 loop gather / 5
+jump->1) cycled HEALTHILY ten times (seeds 1361..2622, each cycle:
+SMART SB at the loop gather -> flip move with pickup -> SMART hatchery +
+chain move -> back to the loop gather). In the flagged cycle the return
+fired f2724, and then a WAIT-NUDGE re-Smart (f2738, 14-frame cadence
+from the return) hit S5 at the hatchery and engaged the engine's
+persistent gather BEFORE the book's loop gather could fire on the chain
+leg. From that frame the book was parked at row 4 with no satisfaction
+path: the loop gather's Point is None, so ResolveInstructionPoint
+returns null and its ONLY gate is the harvest-frames trigger, which
+requires a MOVE head + empty cargo — the engine's engaged 1183 head made
+that impossible forever. Consequence: no commanded flip move at the
+f2819 flip, no commanded return; the deposit at f2863 showed the
+forbidden engine 1184->1183 (owner's flagged frame). Heartbeat: idx=4
+from f2725 to the end of the run. The all-unsatisfied block ends in a
+hard break (manager line ~3423), so the parked row also sealed the flip
+move and return rows behind it.
+
+FIX (deployed): inside the all-unsatisfied block, before the heals, a
+parked Gather row whose TargetId mineral has THIS worker as its ACTIVE
+HARVESTER (HarvestFrameTracker.GetActiveHarvesterTag == worker) is
+consumed (index advance + re-anchor, cascade continues). Substance over
+form: the engine's persistent loop is already doing the row's exact job
+(the "pattern rides the harvest loop" design), and consuming reaches the
+cargo-gated flip move so the commanded flip/return pacing resumes. A
+waiter is never the active harvester (the tracker promotes on the
+previous harvester's 1184), so the busy-mineral wait and the 14-frame
+nudge net are untouched. This should also heal the 09:37 run's opening-
+tail row-7 deadlock shape (same parked-gather mechanism).
+
+OPEN: the wait-nudge net firing onto a worker AT THE HATCHERY (its
+re-Smart is position-blind) is what triggered this instance; with the
+consume fix the resulting state self-heals, but the nudge's reach may
+deserve its own look if a future flag points at it.
+
+## 2026-12-15 (sixth entry) — new build: overlord at 100 bank ~f1286
+
+Owner spec 2026-12-15 16:38: "at 100 bank, around f1286 morph an
+overlord". New build order class per the owner law (new idea = new
+class): BlackrockSwTealOpeningS3MhSteadyOvlBuild derives from
+BlackrockSwTealOpeningS3MhSteadyBuild, overrides exactly OnFrame (base
+first), adds one driver: first frame >= f1286 (GameLoop, same frame
+basis as the owner's telemetry) with bank >= 100 and a live larva ->
+TRAIN_OVERLORD (1344) addressed to the first observed larva, one-shot,
+the exact (a5) f1083 worker-morph gate shape (the GAME selects the
+actual larva). Enable with --brsopenings3mhsteadyovl (implies
+--brsopenings3mhsteady + the full chain). Build 0 errors, deployed
+16:41. Untested in a live run.

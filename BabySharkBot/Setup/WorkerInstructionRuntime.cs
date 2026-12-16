@@ -470,6 +470,26 @@ namespace BabySharkBot.Setup
         // BabySharkMiningManager (SmhThruPoint returns the wait-zone point and
         // SmhArrivalGate is suppressed while the divert holds) — no book rows,
         // so no enum values are needed here.
+        // FlipThru (owner spec 2026-12-12 19:44): the FLIP-leg move-thru
+        // point, CALCULATED from the worker's LIVE position at flip time —
+        // the ray worker -> own town hall center, slab-entry + 0.528 past
+        // (the same deceleration-defeating hatchery thru as the champion
+        // flip move). The champion flip row pins the literal computed from
+        // the MINERAL CENTER, which is only the right line when the worker
+        // began harvesting on that line; a worker that harvested off the
+        // line (round mineral footprint, remote pickup) must still get a
+        // proper move-thru on its own line. Resolved live every execution,
+        // never the row TargetId's stored mining target.
+        FlipThru,
+        // EggReturn (owner spec 2026-12-13 09:31): the TA/TB SMART-
+        // return gate point with the EGG WINDOW applied — frames
+        // 0..277 the door shifts 0.2u in world x away from the
+        // hatchery center line (TA east, TB west) so the return
+        // routes around the morphing egg; from f278 the plain door
+        // (the normal SMR return). Resolved live every execution —
+        // the frame check lives in ResolveEggReturnPoint, never a
+        // build-pinned literal (LAW 31: literals must be cleared).
+        EggReturn,
     }
 
     public sealed class WorkerInstruction
@@ -675,6 +695,36 @@ namespace BabySharkBot.Setup
         // (the stay phase does not refresh RuntimeWorkers positions for
         // non-book workers), so the gate works in the stay phase too.
         public bool PartnerCrossedRelease { get; set; }
+
+        // Any-fellow-worker mode (owner spec 2026-12-10 03:05 "Mineral Walk
+        // around all its fellow workers so they can pass thru"), valid on
+        // rows carrying RequirePartnerWithin / PartnerCrossedRelease with
+        // CrossPartnerTag == 0: the gates evaluate against EVERY live self
+        // drone (excluding the walking worker) instead of the one named
+        // partner — the walk arms when any fellow worker closes within
+        // range before contact, and the crossed release waits for the
+        // through-traffic to clear (at least one full pass AND none still
+        // in contact). Rows without this flag keep the single-partner
+        // semantics unchanged.
+        public bool CrossAnySelfDrone { get; set; }
+
+        // East-of-returners release (owner spec 2026-12-10 06:25 "Mineral
+        // walk until the worker is east of the workers returning from TA"),
+        // valid on Wait rows: the walk above the row stays live while this
+        // gate holds; it passes only once at least one worker ASSIGNED to
+        // the named mineral (TA in its MiningTargets) is carrying AND the
+        // walking worker's live X is strictly greater than ALL of their X —
+        // i.e. the walker has cleared the whole return stream to its east
+        // side. While no assigned worker is carrying the gate holds (an
+        // empty return stream can never confirm the east-of condition).
+        // Positions/buffs read LIVE like the partner gates above (the stay
+        // phase does not refresh RuntimeWorkers state for non-book workers).
+        public bool EastOfReturnersGate { get; set; }
+
+        // The assigned-mineral unit tag (e.g. TA) for EastOfReturnersGate:
+        // returners are this game's workers that carry that mineral in
+        // their MiningTargets and are currently carrying.
+        public ulong EastOfReturnersMineralTag { get; set; }
     }
 
     public sealed class RuntimeWorkerState

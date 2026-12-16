@@ -239,6 +239,14 @@ namespace BabySharkBot.Managers
         private string _instructionTraceFile;
         private bool _instructionTraceFileResolved;
         private readonly Dictionary<ulong, string> _lastInstructionTraceState = new Dictionary<ulong, string>();
+        // Stuck-row diagnostic (freeze investigation 2026-12-13, runs 165505 /
+        // 171426): every worker's book stops issuing commands between f1023 and
+        // f1150 while workers keep cycling under the engine. These track how
+        // long each runtime worker's CurInstrIdx has been parked on one row so
+        // ReportStuckInstructionRows can dump the row and its live gate values.
+        private readonly Dictionary<ulong, int> _rowParkIdxByTag = new Dictionary<ulong, int>();
+        private readonly Dictionary<ulong, int> _rowParkSinceFrameByTag = new Dictionary<ulong, int>();
+        private readonly Dictionary<ulong, int> _rowParkLastReportFrameByTag = new Dictionary<ulong, int>();
         private long _miningCommandSequence;
         private readonly HashSet<ulong> _returnInterruptIssued = new HashSet<ulong>();
         private readonly Dictionary<ulong, (Vector2Dto Target, int Frame)> _returnInterruptPendingMove = new Dictionary<ulong, (Vector2Dto Target, int Frame)>();
@@ -743,7 +751,12 @@ namespace BabySharkBot.Managers
             // draw the morph egg's own label AT the egg (it never moves),
             // slightly higher than the worker labels so both stay readable.
             // There is only ever one egg in these runs.
-            if (Settings.BlackrockSwTealBuildMode && Settings.BlackrockSwTeal13PoolMorph)
+            // NO FAKE LABELS (owner rule 2026-12-12 00:27; report 04:08 "it
+            // had a label before it morphed into a drone"): the opening
+            // build never paints a label on the egg — the hatchling earns
+            // its label from the unlabeled-worker scan the frame it is
+            // seen. Old profiles keep the draw; the opening does not.
+            if (Settings.BlackrockSwTealBuildMode && Settings.BlackrockSwTeal13PoolMorph && !Settings.BlackrockSwTealOpeningMode)
             {
                 var morphEggs = observation?.Observation?.RawData?.Units?
                     .Where(u => u != null && u.Alliance == Alliance.Self && u.UnitType == (uint)UnitTypes.ZERG_EGG);
@@ -1106,7 +1119,12 @@ namespace BabySharkBot.Managers
         // observed at the site) or FAILURE (none within the verify window) and
         // freezes the bot either way so the owner can inspect the spot.
         private const string B3MacroHatcheryInstructionSet = "b3mh";
-        private const int B3MhBuildVerifyFrames = 45;
+        // Watchdog widened 45 -> 120 (2026-12-10, t4gas14): the natural
+        // site (35.5,42.5) is ~25u from the release point; build issued
+        // f1417 -> hatchery observed f1503 = 86f. 45f was calibrated on the
+        // old in-base site (~30f) and reported a false FAILURE on a build
+        // the game had already accepted.
+        private const int B3MhBuildVerifyFrames = 120;
         // Freeze the whole bot when the milestone resolves (owner spec
         // 2026-10-16 18:35, for placement inspection). DISABLED 2026-10-16
         // 21:43 (owner report "workers stop mining and are standing at the H1
@@ -1117,6 +1135,26 @@ namespace BabySharkBot.Managers
         private const bool FreezeBotOnMacroHatcheryMilestone = false;
         private int _b3MhBuildIssuedFrame = -1;
         private bool _b3MhResolved;
+        // --brsmhprobe site-probe state (owner spec 2026-12-10 09:33): the
+        // build row becomes a game-arbitrated sweep of .5-grid cells
+        // nearest-first around the RAW owner-table point. A probe "accepts"
+        // the frame the drone's live order becomes 1152 (the morph engaged);
+        // rejection = still no 1152 after 12f, so the drone is free to take
+        // the next candidate (measured t4gas11/12/13: a game-rejected cell
+        // never engages, an accepted one engages within 1f).
+        private List<Vector2Dto>? _mhProbeCandidates;
+        private int _mhProbeIndex;
+        private int _mhProbeActiveFrame = -1;
+        private bool _mhProbeResolved;
+        private const int MhProbeVerdictFrames = 12;
+        // Annulus, not disk: t4gas19 measured the full 0-6u disk — all 80
+        // candidates rejected by the game, so the inner ring is proven bad
+        // and the sweep continues outward toward the known-good pocket
+        // (Exp9's townhall (35.5,42.5) is 8.06u from the owner point and was
+        // built successfully t4gas15).
+        private const float MhProbeRadius = 9f;
+        private const float MhProbeMinRadius = 6.1f;
+        private const float MhProbeClearance = 4.25f;
         private string _b3MhBanner = string.Empty;
         // Previous frame's mineral bank, for morph-spend drop detection: the
         // larva morph spends 50 the frame it engages, a sudden ~50 drop at any
@@ -1187,6 +1225,7 @@ namespace BabySharkBot.Managers
         {
             _currentFrame = observation?.Observation == null ? 0 : (int)observation.Observation.GameLoop;
             _currentMinerals = observation?.Observation?.PlayerCommon == null ? 0 : (int)observation.Observation.PlayerCommon.Minerals;
+            _lastRawUnits = observation?.Observation?.RawData?.Units;
             if (_bank200Frame < 0 && _currentMinerals >= 200)
             {
                 _bank200Frame = _currentFrame;
@@ -1217,7 +1256,13 @@ namespace BabySharkBot.Managers
             // 2026-12-06 (owner spec 08:01 "Change by debug step to start on
             // frame 0 and Not 4"): the window opens at f0 — frames 0-4 carry
             // the f0/f1 book commands and must be steppable too.
-            if (Debugger.IsAttached && ((_currentFrame >= 0 && _currentFrame <= stepBreakWindow) || _anyWorkerRed))
+            // 2026-12-10 (owner spec 02:33 "start breaking on f900 and have
+            // no stop break frame"): --stepfrom=N replaces the f0..window
+            // schedule entirely — every frame from N on breaks, unbounded.
+            var stepBreak = Settings.StepBreakFromFrame >= 0
+                ? _currentFrame >= Settings.StepBreakFromFrame
+                : _currentFrame >= 0 && _currentFrame <= stepBreakWindow;
+            if (Debugger.IsAttached && (stepBreak || _anyWorkerRed))
             {
                Debugger.Break();
             }
@@ -1239,6 +1284,7 @@ namespace BabySharkBot.Managers
             ProcessFrameObservation(observation);
             UpdateCollisionVisualStates();
             WriteInstructionTrace();
+            ReportStuckInstructionRows();
             TraceBumpContact();
 
             // owner spec 2026-11-20 17:15: first-return telemetry window,
@@ -1354,6 +1400,11 @@ namespace BabySharkBot.Managers
             // 13-B3 extractor trick driver runs BEFORE the book execution pass so a
             // completed cancel restores + reloads B3's book the same frame.
             actions.AddRange(UpdateB3ExtractorTrick(observation));
+            // --brsmhprobe: the site-probe driver owns the terminal macro-
+            // hatchery build (the book row yielded the drone — see the
+            // BuildHatchery branch). Runs after the book pass so a stall
+            // report lands before the first probe try.
+            actions.AddRange(UpdateMacroHatcherySiteProbe());
             var commandContexts = new List<InstructionCommandContext>();
             actions.AddRange(ExecuteRuntimeWorkerInstructions(observation, commandContexts));
             // 2026-11-16 (owner 19:06): in flip68 build mode the build owns ALL
@@ -2566,6 +2617,120 @@ namespace BabySharkBot.Managers
                 ?? new List<TeamPatchAssignmentDto>();
         }
 
+        // Freeze diagnostic 2026-12-13: report any runtime worker whose
+        // instruction pointer has been parked on the same book row for
+        // >= 90 frames, at most once per 100 frames per worker. The dump
+        // includes the exact row and every live gate input so a parked
+        // row whose condition is visibly satisfied pinpoints the broken
+        // processing path (vs. a gate whose live input genuinely never
+        // arrives). Read-only: no commands, no state mutation beyond the
+        // park trackers above.
+        private void ReportStuckInstructionRows()
+        {
+            try
+            {
+                var startIndex = Globals.CurrentStartIndex >= 0 ? Globals.CurrentStartIndex : Settings.CurrentSpawnIndex;
+                var assignedWorkers = _mapData?.AssignedWorkers?.ElementAtOrDefault(startIndex)
+                    ?? new List<AssignedWorkerDto>();
+
+                foreach (var kvp in Settings.RuntimeWorkers)
+                {
+                    var runtimeWorker = kvp.Value;
+                    if (runtimeWorker == null
+                        || runtimeWorker.Instructions == null
+                        || runtimeWorker.Instructions.Count == 0
+                        || runtimeWorker.CurInstrIdx < 0
+                        || runtimeWorker.CurInstrIdx >= runtimeWorker.Instructions.Count)
+                    {
+                        _rowParkIdxByTag.Remove(kvp.Key);
+                        _rowParkSinceFrameByTag.Remove(kvp.Key);
+                        continue;
+                    }
+
+                    var idx = runtimeWorker.CurInstrIdx;
+                    if (!_rowParkIdxByTag.TryGetValue(kvp.Key, out var parkedIdx) || parkedIdx != idx)
+                    {
+                        _rowParkIdxByTag[kvp.Key] = idx;
+                        _rowParkSinceFrameByTag[kvp.Key] = _currentFrame;
+                        continue;
+                    }
+
+                    var parkedFrames = _currentFrame - _rowParkSinceFrameByTag[kvp.Key];
+                    if (parkedFrames < 90)
+                    {
+                        continue;
+                    }
+                    if (_rowParkLastReportFrameByTag.TryGetValue(kvp.Key, out var lastReport)
+                        && _currentFrame - lastReport < 100)
+                    {
+                        continue;
+                    }
+                    _rowParkLastReportFrameByTag[kvp.Key] = _currentFrame;
+
+                    var row = runtimeWorker.Instructions[idx];
+                    var assignedWorker = assignedWorkers.FirstOrDefault(candidate => candidate != null && candidate.UnitID == kvp.Key);
+                    var label = _workerLabelService?.GetLabel(kvp.Key) ?? "?";
+
+                    Vector2Dto? resolvedPoint = null;
+                    try
+                    {
+                        resolvedPoint = ResolveInstructionPoint(runtimeWorker, assignedWorker, row);
+                    }
+                    catch
+                    {
+                        // null is meaningful: the row's point does not resolve
+                    }
+                    double? pointDist = null;
+                    if (resolvedPoint != null)
+                    {
+                        var dx = resolvedPoint.X - runtimeWorker.Position.X;
+                        var dy = resolvedPoint.Y - runtimeWorker.Position.Y;
+                        pointDist = Math.Sqrt(dx * dx + dy * dy);
+                    }
+
+                    Console.WriteLine(
+                        "[STUCK ROW] frame=" + _currentFrame
+                        + " worker=" + kvp.Key + " label=" + label
+                        + " idx=" + idx + "/" + runtimeWorker.Instructions.Count
+                        + " row(cmd=" + row.Command
+                        + " pt=" + row.Point
+                        + " tgt=" + row.TargetId
+                        + " relF=" + row.RelativeFrame
+                        + " q=" + row.Queue
+                        + " tol=" + row.PositionTolerance.ToString("F2")
+                        + " noCond=" + row.NoCondition
+                        + " reqCargo=" + row.RequireCargo
+                        + " reqNoCargo=" + row.RequireNoCargo
+                        + " reqMin=" + row.RequireMinerals
+                        + " reqFrame=" + row.RequireFrame
+                        + " reqHF=" + row.RequireHarvestFrames
+                        + " reqSinceCycleEnd=" + row.RequireFramesSinceCycleEnd
+                        + " relGate=" + row.HarvestReleaseGate
+                        + " relFree=" + row.HarvestReleaseFreeOnly
+                        + " relFrames=" + row.HarvestReleaseFramesOnly
+                        + " gateTag=" + row.GateWorkerTag
+                        + " gateAbil=" + row.GateWorkerAbilityId
+                        + " invert=" + row.InvertGate
+                        + ")"
+                        + " live(curAbil=" + runtimeWorker.CurrentAbilityId
+                        + " prevAbil=" + runtimeWorker.PreviousAbilityId
+                        + " carrying=" + runtimeWorker.IsCarrying
+                        + " pos=(" + runtimeWorker.Position.X.ToString("F3") + "," + runtimeWorker.Position.Y.ToString("F3") + ")"
+                        + " resolvedPt=" + (resolvedPoint == null ? "null" : "(" + resolvedPoint.X.ToString("F3") + "," + resolvedPoint.Y.ToString("F3") + ")")
+                        + " dist=" + (pointDist.HasValue ? pointDist.Value.ToString("F3") : "n/a")
+                        + " activeHF=" + _harvestFrameTracker.GetActiveHarvestFrames(row.TargetId)
+                        + " activeHarvester=" + _harvestFrameTracker.GetActiveHarvesterTag(row.TargetId)
+                        + " lastCycleEnd=" + _harvestFrameTracker.GetLastCycleEndFrame(row.TargetId)
+                        + " bank=" + _currentMinerals
+                        + ")");
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("[STUCK ROW] diagnostic error frame=" + _currentFrame + " : " + ex.Message);
+            }
+        }
+
         private void WriteInstructionTrace()
         {
             EnsureInstructionTraceFile();
@@ -2586,6 +2751,25 @@ namespace BabySharkBot.Managers
                     continue;
                 }
 
+                // 2026-12-14 (MH-steady diagnosis, run 20261214094500): while the
+                // book is parked at a harvest-frame gated row, append the LIVE
+                // tracker reading for the row's mineral. The run's books sat at
+                // hf43 waits for thousands of frames while the engine auto-mined
+                // (owner: "1184,1183 = auto mining"), and the file could not show
+                // whether the gate starved because activeHF never reached the
+                // threshold or because the active slot was held by someone else.
+                var parkedRow = runtimeWorker.Instructions != null
+                    && runtimeWorker.CurInstrIdx >= 0
+                    && runtimeWorker.CurInstrIdx < runtimeWorker.Instructions.Count
+                    ? runtimeWorker.Instructions[runtimeWorker.CurInstrIdx]
+                    : null;
+                var parkedReqHF = parkedRow?.RequireHarvestFrames ?? -1;
+                var parkedActiveHf = parkedRow != null && parkedRow.TargetId != 0
+                    ? _harvestFrameTracker.GetActiveHarvestFrames(parkedRow.TargetId)
+                    : -1;
+                var parkedActiveHarv = parkedRow != null && parkedRow.TargetId != 0
+                    ? _harvestFrameTracker.GetActiveHarvesterTag(parkedRow.TargetId)
+                    : 0;
                 var state = string.Join("|", new object[]
                 {
                     runtimeWorker.CurInstrIdx,
@@ -2593,7 +2777,10 @@ namespace BabySharkBot.Managers
                     runtimeWorker.PreviousAbilityId,
                     runtimeWorker.CurrentAbilityId,
                     runtimeWorker.IsCarrying,
-                    runtimeWorker.WasCarrying
+                    runtimeWorker.WasCarrying,
+                    parkedReqHF,
+                    parkedActiveHf,
+                    parkedActiveHarv
                 });
                 var isFirstSnapshot = !_lastInstructionTraceState.ContainsKey(runtimeWorker.UnitTag);
                 var stateChanged = !_lastInstructionTraceState.TryGetValue(runtimeWorker.UnitTag, out var previousState)
@@ -2620,6 +2807,14 @@ namespace BabySharkBot.Managers
                     CurrentAbilityId = runtimeWorker.CurrentAbilityId,
                     IsCarrying = runtimeWorker.IsCarrying,
                     WasCarrying = runtimeWorker.WasCarrying,
+                    // 2026-12-14 (MH-steady diagnosis): the hf-gate reading for
+                    // the row the book is parked on — serialized so the file
+                    // shows WHY an hf wait holds (activeHF below threshold vs
+                    // the active slot held by another worker, e.g. an unlabeled
+                    // hatchery-trained drone the worker telemetry never logs).
+                    ParkedRequireHarvestFrames = parkedReqHF,
+                    ParkedActiveHarvestFrames = parkedActiveHf,
+                    ParkedActiveHarvesterTag = parkedActiveHarv,
                     Instructions = isFirstSnapshot
                         ? runtimeWorker.Instructions.Select((instruction, index) => new
                         {
@@ -2682,10 +2877,51 @@ namespace BabySharkBot.Managers
                 Globals.CurrentStartIndex >= 0 ? Globals.CurrentStartIndex : Settings.CurrentSpawnIndex)
                 ?? new List<AssignedWorkerDto>();
 
+            // The execution list is the assigned workers PLUS any observed
+            // worker carrying an instruction book that assignment knows
+            // nothing about (owner 2026-12-12 10:14: "the observation
+            // manager should be handing the mining manager a list of
+            // workers... then operating on instructions for those workers"
+            // — the post-pool workers 13-T4/14-S4 are booked by the build
+            // but never appear in AssignedWorkers, so their books sat
+            // unexecuted and the engine's default orders ran them onto SB).
+            // Assigned workers keep their exact original order; the extras
+            // append after them and execute with assignedWorker == null
+            // (every row the post-pool books use carries an explicit
+            // TargetId or a literal point — the literal wins resolution
+            // before the assignedWorker null guard — and the Return row's
+            // townhall resolves via ResolveReturnTownHallUnitId's map-data
+            // fallback).
+            var executionTags = new List<ulong>();
+            var assignedTags = new HashSet<ulong>();
             foreach (var assignedWorker in assignedWorkers)
             {
-                if (assignedWorker == null || assignedWorker.UnitID == 0
-                    || !snapshot.SelfUnits.TryGetValue(assignedWorker.UnitID, out var observedWorker)
+                if (assignedWorker == null || assignedWorker.UnitID == 0 || assignedTags.Contains(assignedWorker.UnitID))
+                {
+                    continue;
+                }
+                assignedTags.Add(assignedWorker.UnitID);
+                executionTags.Add(assignedWorker.UnitID);
+            }
+            foreach (var bookedTag in Settings.RuntimeWorkers.Keys)
+            {
+                if (assignedTags.Contains(bookedTag))
+                {
+                    continue;
+                }
+                if (!Settings.RuntimeWorkers.TryGetValue(bookedTag, out var bookedState)
+                    || bookedState == null
+                    || bookedState.Instructions.Count == 0)
+                {
+                    continue;
+                }
+                executionTags.Add(bookedTag);
+            }
+
+            foreach (var executionTag in executionTags)
+            {
+                var assignedWorker = assignedWorkers.FirstOrDefault(candidate => candidate != null && candidate.UnitID == executionTag);
+                if (!snapshot.SelfUnits.TryGetValue(executionTag, out var observedWorker)
                     || observedWorker == null)
                 {
                     continue;
@@ -2699,9 +2935,10 @@ namespace BabySharkBot.Managers
                 // at a building and an unqueued move could cancel its construction.
                 if (!WorkerTypes.Contains((UnitTypes)observedWorker.UnitType))
                 {
-                    if (_morphedWorkerReported.Add(assignedWorker.UnitID))
+                    if (_morphedWorkerReported.Add(executionTag))
                     {
-                        Console.WriteLine($"[WORKER MORPHED] frame={_currentFrame} tag={assignedWorker.UnitID} role={assignedWorker.Role} unitType={observedWorker.UnitType} — no longer a worker; book execution skipped");
+                        var morphRole = assignedWorker != null ? assignedWorker.Role : "unassigned-booked";
+                        Console.WriteLine($"[WORKER MORPHED] frame={_currentFrame} tag={executionTag} role={morphRole} unitType={observedWorker.UnitType} — no longer a worker; book execution skipped");
                     }
                     continue;
                 }
@@ -2727,12 +2964,15 @@ namespace BabySharkBot.Managers
                     continue;
                 }
 
-                if (!Settings.RuntimeWorkers.TryGetValue(assignedWorker.UnitID, out var runtimeWorker))
+                if (!Settings.RuntimeWorkers.TryGetValue(executionTag, out var runtimeWorker))
                 {
                     continue;
                 }
 
-                runtimeWorker.Position = assignedWorker.CurrentXY ?? runtimeWorker.Position;
+                if (assignedWorker != null)
+                {
+                    runtimeWorker.Position = assignedWorker.CurrentXY ?? runtimeWorker.Position;
+                }
 
                 // 13-B3 extractor trick (run 2026-10-15 23:09): while the book is
                 // gate-held on the VaWalkRedirect row, a collision detour would
@@ -2757,6 +2997,7 @@ namespace BabySharkBot.Managers
                 // instructions too — suppress the whole intervention so the
                 // engine resolves collisions naturally.
                 if (Settings.WorkerCollisionAvoidance
+                    && assignedWorker != null
                     && !Settings.NaturalObservationMode
                     // --f0test: collision detours would break the owner's
                     // bumping choreography on purpose — hard-disable the
@@ -3025,6 +3266,37 @@ namespace BabySharkBot.Managers
 
                     if (!frameSatisfied && !abilitySatisfied && !positionSatisfied && !gatherHarvestFramesSatisfied)
                     {
+                        // Engine-already-harvesting consume (run 20261215151242,
+                        // 15-S5 f2863): a parked Gather row whose TargetId
+                        // mineral has THIS worker as its active harvester is
+                        // already satisfied in substance — the engine's
+                        // persistent loop is doing the row's exact job (the
+                        // "pattern rides the harvest loop" design). Without
+                        // this consume the row deadlocks the book: its only
+                        // satisfaction term is the harvest-frames trigger,
+                        // which requires a MOVE head + empty cargo, so the
+                        // moment the engine gather engages (1183 head) the
+                        // row can never pass, and every row behind it — the
+                        // cargo-gated flip move, the LastFrameReturn — is
+                        // unreachable for the rest of the game. Measured:
+                        // a wait-nudge re-Smart (f2738) engaged S5's engine
+                        // gather at the hatchery; the book parked at the
+                        // loop gather from f2725 to the end of the run; S5
+                        // flipped f2819 with no commanded move and the
+                        // deposit showed the forbidden engine 1184->1183
+                        // (owner flag f2863). A WAITER is never the active
+                        // harvester (the tracker promotes on the previous
+                        // harvester's flip), so the busy-mineral wait + the
+                        // 14-frame nudge net are untouched.
+                        if (instruction.Command == WorkerInstructionCommand.Gather
+                            && instruction.TargetId != 0
+                            && _harvestFrameTracker.GetActiveHarvesterTag(instruction.TargetId) == runtimeWorker.UnitTag)
+                        {
+                            runtimeWorker.CurInstrIdx++;
+                            runtimeWorker.InstructionStartFrame = Settings.GetRelativeFrame(_currentFrame);
+                            continue;
+                        }
+
                         // Lost-tread self-heal: SC2 completes a move early when the destination
                         // cell is blocked (a parked worker sitting on the gate point), leaving
                         // the worker idle short of the gate with no row left to re-issue the
@@ -3181,6 +3453,42 @@ namespace BabySharkBot.Managers
                             }
                             break;
                         }
+                    }
+
+                    // Gather-while-carrying guard (owner law 2026-12-14 10:42
+                    // "after an 1184 I should see a move command" — a gather
+                    // SMART on a carrying worker IS the forbidden 1184->1183
+                    // auto-mining signature; measured run 20261215071026):
+                    // Y1 f890 — the waitForFree tail's freeWait passes on the
+                    // worker's OWN flip frame (the mineral just freed) and
+                    // the same-frame cascade fired this position-gated
+                    // gather onto the fresh 1184 return: queue
+                    // [1184,1183,16], 24 frames carrying under a gather
+                    // head (Y1 f898 = the owner's flagged frame). S2 f1048 —
+                    // the MH steady rebook's NoCondition send GatherRow hit
+                    // a worker mid-return the same way. Every OTHER gather
+                    // fire path already blocks cargo (the partner trigger's
+                    // !IsCarrying ~3263, the self-heal's cargo veto ~3293,
+                    // the wait-nudge's carrying suspension) — the
+                    // position/frame path was the last hole. NoCondition
+                    // rows (f0 mineral walks, the rebook send) HOLD: their
+                    // RelativeFrame is a floor and the row must still fire
+                    // once the deposit lands. Conditional rows SKIP-CONSUME
+                    // so the cascade still reaches the cargo-gated flip
+                    // move ON the pickup frame; the loop top revisits the
+                    // gather every cycle and it fires once the worker is
+                    // empty (the post-deposit chain leg, as designed).
+                    if (runtimeWorker.IsCarrying
+                        && instruction.Command == WorkerInstructionCommand.Gather
+                        && instruction.TargetId != 0)
+                    {
+                        if (instruction.NoCondition)
+                        {
+                            break;
+                        }
+                        runtimeWorker.CurInstrIdx++;
+                        runtimeWorker.InstructionStartFrame = Settings.GetRelativeFrame(_currentFrame);
+                        continue;
                     }
 
                     // Gather-send gate (owner spec 2026-10-16, worker collision pass):
@@ -3810,10 +4118,20 @@ namespace BabySharkBot.Managers
                 // passes once the TargetId mineral's active harvester has
                 // accumulated that many harvest frames — 45-N pre-issues a
                 // queued return move-thru N frames before the pickup edge.
+                // Pickup-edge pass (owner law 2026-12-14 21:34 "T2 f230"):
+                // the seats are shared pairs, and under engine rotation the
+                // mineral's count keeps restarting on whichever worker the
+                // engine rotates in (T2's opening wait f143-429: three
+                // different harvesters, 286-frame book silence while the
+                // engine auto-mined). The wait paces THIS worker's flip —
+                // the booked worker carrying IS that flip, so pass on the
+                // pickup edge regardless of the shared count. Pin waits
+                // (S3/Y3 hold-solid) are empty workers — inert here.
                 var harvestFramesGateSatisfied = instruction.Command == WorkerInstructionCommand.Wait
                     && instruction.RequireHarvestFrames >= 0
                     && instruction.TargetId != 0
-                    && _harvestFrameTracker.GetActiveHarvestFrames(instruction.TargetId) >= instruction.RequireHarvestFrames;
+                    && (_harvestFrameTracker.GetActiveHarvestFrames(instruction.TargetId) >= instruction.RequireHarvestFrames
+                        || runtimeWorker.IsCarrying);
                 // Cycle-end-anchored hold (owner spec 2026-11-29 10:22
                 // pin&burst): a Wait row carrying RequireFramesSinceCycleEnd
                 // passes once the frame is >= N past the TargetId mineral's
@@ -3832,6 +4150,15 @@ namespace BabySharkBot.Managers
                 var partnerCrossedSatisfied = instruction.Command == WorkerInstructionCommand.Wait
                     && instruction.PartnerCrossedRelease
                     && IsPartnerCrossed(runtimeWorker, instruction);
+                // East-of-returners release (owner spec 2026-12-10 06:25,
+                // the 16-T4G macro-hatch walk: "Mineral walk until the worker
+                // is east of the workers returning from TA"): a Wait row
+                // carrying EastOfReturnersGate passes once the walker has
+                // cleared the named mineral's whole carrying return stream
+                // to its east side — see IsEastOfReturnersSatisfied.
+                var eastOfReturnersSatisfied = instruction.Command == WorkerInstructionCommand.Wait
+                    && instruction.EastOfReturnersGate
+                    && IsEastOfReturnersSatisfied(runtimeWorker, instruction);
                 // Gated waits (mineral or frame) never pass on the cargo-handoff
                 // edge — the handoff wait in front of them would leak them open.
                 // Harvest-release gated waits too (pjitstay32 diagnosis, owner
@@ -3841,7 +4168,7 @@ namespace BabySharkBot.Managers
                 // gate row evaluated — releasing the pin 31 frames before S2's
                 // flip (the tracker itself was healthy: tbActive=S2, H=15).
                 var gatedWait = instruction.Command == WorkerInstructionCommand.Wait
-                    && (instruction.RequireMinerals >= 0 || instruction.RequireFrame >= 0 || instruction.RequireHarvestFrames >= 0 || instruction.RequireFramesSinceCycleEnd >= 0 || instruction.HarvestReleaseGate || instruction.PartnerCrossedRelease);
+                    && (instruction.RequireMinerals >= 0 || instruction.RequireFrame >= 0 || instruction.RequireHarvestFrames >= 0 || instruction.RequireFramesSinceCycleEnd >= 0 || instruction.HarvestReleaseGate || instruction.PartnerCrossedRelease || instruction.EastOfReturnersGate);
                 // A Wait row following a return-cargo command has no ability signature for
                 // "the deposit finished": the drone's order list just goes idle. Let it pass
                 // on the observed cargo transition instead, so the next set's moves cannot
@@ -3877,7 +4204,7 @@ namespace BabySharkBot.Managers
                     && instruction.PositionTolerance > 0
                     && ResolveInstructionPoint(runtimeWorker, assignedWorker, instruction) is { } waitPoint
                     && DistanceSquared(runtimeWorker.Position, waitPoint) <= instruction.PositionTolerance * instruction.PositionTolerance;
-                if (!frameSatisfied && !abilitySatisfied && !unconditionalJump && !cargoHandedOff && !pickupFlip && !harvestReleaseReady && !mineralGateSatisfied && !frameGateSatisfied && !harvestFramesGateSatisfied && !cycleEndHoldSatisfied && !partnerCrossedSatisfied && !waitPositionSatisfied)
+                if (!frameSatisfied && !abilitySatisfied && !unconditionalJump && !cargoHandedOff && !pickupFlip && !harvestReleaseReady && !mineralGateSatisfied && !frameGateSatisfied && !harvestFramesGateSatisfied && !cycleEndHoldSatisfied && !partnerCrossedSatisfied && !eastOfReturnersSatisfied && !waitPositionSatisfied)
                 {
                     return true;
                 }
@@ -4099,6 +4426,24 @@ namespace BabySharkBot.Managers
             // actually ISSUED — a null action means it did not.
             if (instruction.Command == WorkerInstructionCommand.BuildHatchery)
             {
+                if (Settings.MacroHatcherySiteProbe)
+                {
+                    // The per-candidate sweep is driven from OnFrame
+                    // (UpdateMacroHatcherySiteProbe), NOT from this row: a
+                    // non-null return consumes the TERMINAL row and the book
+                    // ends — measured t4gas18: try #0 issued f1417, then
+                    // silence (the row never ran again). Yield instead: latch
+                    // the drone, return null (the harness reports the stalled
+                    // terminal book once via _exhaustedBookReported) and let
+                    // the driver re-issue candidates until the game accepts.
+                    if (_mhProbeWorkerTag == 0)
+                    {
+                        _mhProbeWorkerTag = runtimeWorker.UnitTag;
+                        Console.WriteLine($"[SITE PROBE] drone latched tag={runtimeWorker.UnitTag} frame={_currentFrame} — terminal build row yielded to probe driver");
+                    }
+                    return null;
+                }
+
                 var hatcherySite = ResolveMacroHatcherySite();
                 if (hatcherySite == null)
                 {
@@ -4568,6 +4913,28 @@ namespace BabySharkBot.Managers
             if (instruction.Point == WorkerInstructionPoint.WorkerCrossOutGate)
             {
                 return ResolveWorkerCrossOutGatePoint(runtimeWorker, instruction);
+            }
+
+            // FlipThru (owner spec 2026-12-12 19:44): the flip-leg move-thru
+            // is CALCULATED from the worker's live position and its own town
+            // hall — never the row TargetId's stored mining target and never
+            // a build-pinned literal (a worker that began harvesting off the
+            // mineral-center line must still get a proper deceleration-
+            // defeating thru on its own line).
+            if (instruction.Point == WorkerInstructionPoint.FlipThru)
+            {
+                return ResolveFlipThruPoint(runtimeWorker, assignedWorker);
+            }
+
+            // EggReturn (owner spec 2026-12-13 09:31): the TA/TB SMART-return
+            // gate with the egg window — frames 0..277 the door resolves 0.2u
+            // in world x away from the hatchery center line (TA east, TB
+            // west) so the return routes around the morphing egg; from f278
+            // the plain door. Live-resolved every execution, never the row
+            // TargetId's stored mining target and never a pinned literal.
+            if (instruction.Point == WorkerInstructionPoint.EggReturn)
+            {
+                return ResolveEggReturnPoint(assignedWorker, instruction);
             }
 
             // Generalized harvest-leg thru points (owner spec 2026-11-06
@@ -6331,6 +6698,168 @@ namespace BabySharkBot.Managers
             return fallback;
         }
 
+        // FlipThru (owner spec 2026-12-12 19:44: "Give it the right move thru
+        // point that MUST be calculated if the worker is not on the right spot
+        // when it began harvesting"): the flip-leg move-thru, calculated LIVE
+        // from the worker's current position through its own town hall — the
+        // ray worker -> hatchery center, hatchery slab entry + 0.528 past (the
+        // exact HatcheryReturnPoint math the Blackrock champion books pin as a
+        // literal from the MINERAL CENTER). The pinned literal is only the
+        // right line for a worker that harvested ON the mineral-center line;
+        // a worker that harvested off the line (round footprint standoff,
+        // transparent overlap) must still get a deceleration-defeating thru
+        // on its own line, else the leg decelerates at the literal and the
+        // queued SMART return / chain move fire late on a stopped worker
+        // (run 20261212183154: 13-T4 drifted f708-f725 with a single bare
+        // MOVE and clipped T1's TA corridor). Hatchery lookup chain is the
+        // alignment-gate fallback chain (TownHallUnitID -> live CurrentTownHalls
+        // -> persisted StartingTownHall). Null (the Move row waits silently)
+        // only while the live position or the hatchery is unavailable, or the
+        // worker is already inside the hatchery slab (s < 0 — never the case
+        // at a mineral flip, so no fail-open is invented).
+        private Vector2Dto ResolveFlipThruPoint(RuntimeWorkerState runtimeWorker, AssignedWorkerDto assignedWorker)
+        {
+            if (runtimeWorker == null || !HasNonZeroPoint(runtimeWorker.Position) || assignedWorker == null)
+            {
+                return null;
+            }
+
+            var startIndex = Globals.CurrentStartIndex >= 0
+                ? Globals.CurrentStartIndex
+                : Settings.CurrentSpawnIndex;
+            var townHallTag = assignedWorker.TownHallUnitID;
+            Vector2Dto hatchery = null;
+            if (townHallTag != 0 && Globals.CurrentObservation?.CurrentTownHalls != null
+                && Globals.CurrentObservation.CurrentTownHalls.TryGetValue(townHallTag, out var townHall)
+                && townHall?.Position != null)
+            {
+                hatchery = townHall.Position;
+            }
+            if (hatchery == null && _mapData?.StartingTownHall != null
+                && startIndex >= 0 && startIndex < _mapData.StartingTownHall.Length)
+            {
+                hatchery = _mapData.StartingTownHall[startIndex];
+            }
+            if (hatchery == null || !HasNonZeroPoint(hatchery))
+            {
+                return null;
+            }
+
+            var dx = (double)hatchery.X - runtimeWorker.Position.X;
+            var dy = (double)hatchery.Y - runtimeWorker.Position.Y;
+            var len = Math.Sqrt(dx * dx + dy * dy);
+            if (len <= 0)
+            {
+                return null;
+            }
+            dx /= len;
+            dy /= len;
+            const double half = 2.75;
+            // Slab ENTRY test (same as the build's HatcheryReturnPoint): the
+            // ray enters each axis' slab through the NEAR boundary (lo side
+            // when traveling +, hi side when -); the box entry is where the
+            // LAST slab entry happens.
+            var sx = double.MinValue;
+            var sy = double.MinValue;
+            if (dx > 1e-9) sx = (hatchery.X - half - runtimeWorker.Position.X) / dx;
+            else if (dx < -1e-9) sx = (hatchery.X + half - runtimeWorker.Position.X) / dx;
+            if (dy > 1e-9) sy = (hatchery.Y - half - runtimeWorker.Position.Y) / dy;
+            else if (dy < -1e-9) sy = (hatchery.Y + half - runtimeWorker.Position.Y) / dy;
+            var s = Math.Max(sx, sy);
+            if (s < 0)
+            {
+                // Already inside the hatchery slab — not a flip-leg state; no
+                // invented fallback, the row waits for a sane position.
+                return null;
+            }
+            var t = s + 0.528;
+            return new Vector2Dto(
+                (float)(runtimeWorker.Position.X + t * dx),
+                (float)(runtimeWorker.Position.Y + t * dy),
+                0);
+        }
+
+        // EggReturn (owner spec 2026-12-13 09:31, gate depth amended 13:52):
+        // the slab-ENTRY face point on the ray mineral-center -> own town
+        // hall (the +0.528-inside door is the flip MOVE's target only), with
+        // the egg window applied — frames 0..277
+        // the door moves 0.2u in world x away from the hatchery center line
+        // (TA east of the hatchery shifts +0.2, TB west shifts -0.2, so the
+        // return routes around the morphing egg); from f278 the unshifted
+        // door (the normal SMR return, LAW 32's 2-frame gate). No invented
+        // fallback: a missing mineral/hatchery resolves null and the row
+        // waits, same as ResolveFlipThruPoint.
+        private const int EggReturnCutoffFrame = 277;
+
+        private Vector2Dto ResolveEggReturnPoint(AssignedWorkerDto assignedWorker, WorkerInstruction instruction)
+        {
+            if (instruction == null || assignedWorker == null)
+            {
+                return null;
+            }
+            var startIndex = Globals.CurrentStartIndex >= 0
+                ? Globals.CurrentStartIndex
+                : Settings.CurrentSpawnIndex;
+            var townHallTag = assignedWorker.TownHallUnitID;
+            Vector2Dto hatchery = null;
+            if (townHallTag != 0 && Globals.CurrentObservation?.CurrentTownHalls != null
+                && Globals.CurrentObservation.CurrentTownHalls.TryGetValue(townHallTag, out var townHall)
+                && townHall?.Position != null)
+            {
+                hatchery = townHall.Position;
+            }
+            if (hatchery == null && _mapData?.StartingTownHall != null
+                && startIndex >= 0 && startIndex < _mapData.StartingTownHall.Length)
+            {
+                hatchery = _mapData.StartingTownHall[startIndex];
+            }
+            if (hatchery == null || !HasNonZeroPoint(hatchery))
+            {
+                return null;
+            }
+            if (Globals.CurrentObservation?.Minerals == null
+                || !Globals.CurrentObservation.Minerals.TryGetValue(instruction.TargetId, out var mineral)
+                || mineral?.Position == null || !HasNonZeroPoint(mineral.Position))
+            {
+                return null;
+            }
+            var mx = (double)mineral.Position.X;
+            var my = (double)mineral.Position.Y;
+            var dx = (double)hatchery.X - mx;
+            var dy = (double)hatchery.Y - my;
+            var len = Math.Sqrt(dx * dx + dy * dy);
+            if (len <= 0)
+            {
+                return null;
+            }
+            dx /= len;
+            dy /= len;
+            const double half = 2.75;
+            var sx = double.MinValue;
+            var sy = double.MinValue;
+            if (dx > 1e-9) sx = (hatchery.X - half - mx) / dx;
+            else if (dx < -1e-9) sx = (hatchery.X + half - mx) / dx;
+            if (dy > 1e-9) sy = (hatchery.Y - half - my) / dy;
+            else if (dy < -1e-9) sy = (hatchery.Y + half - my) / dy;
+            var slab = Math.Max(sx, sy);
+            if (slab < 0)
+            {
+                return null;
+            }
+            // Gate depth = the slab ENTRY (owner 2026-12-13 13:52): the
+            // face crossing a MOVE can reach at cruise. The +0.528-inside
+            // door is the flip MOVE's target, not the gate — a gate there
+            // wedged the worker on the rim (runs 20261213092841/
+            // 20261213112505).
+            var doorX = mx + slab * dx;
+            var doorY = my + slab * dy;
+            if (_currentFrame <= EggReturnCutoffFrame)
+            {
+                doorX += 0.2 * Math.Sign(mx - hatchery.X);
+            }
+            return new Vector2Dto((float)doorX, (float)doorY, 0);
+        }
+
         // LiteralArrivalGate (owner spec 2026-11-29 19:58, S3's burst-east
         // facing leg): ResolveSmrArrivalGatePoint with the row's
         // LiteralX/LiteralY as the target instead of a mineral's SMR — null
@@ -6576,8 +7105,17 @@ namespace BabySharkBot.Managers
         private bool IsPartnerCrossed(RuntimeWorkerState runtimeWorker, WorkerInstruction instruction)
         {
             if (runtimeWorker == null
-                || !HasNonZeroPoint(runtimeWorker.Position)
-                || instruction.CrossPartnerTag == 0
+                || !HasNonZeroPoint(runtimeWorker.Position))
+            {
+                return false;
+            }
+            // Any-fellow-worker mode (owner spec 2026-12-10 03:05): the
+            // crowd variant — see IsAnyFellowDroneCrossed.
+            if (instruction.CrossAnySelfDrone)
+            {
+                return IsAnyFellowDroneCrossed(runtimeWorker);
+            }
+            if (instruction.CrossPartnerTag == 0
                 || !TryGetLivePartnerPosition(instruction.CrossPartnerTag, out var partnerPos)
                 || !HasNonZeroPoint(partnerPos))
             {
@@ -6602,9 +7140,161 @@ namespace BabySharkBot.Managers
             {
                 return true;
             }
+            // Any-fellow-worker mode (owner spec 2026-12-10 03:05): armed by
+            // ANY live self drone within range, not the one named partner.
+            if (instruction.CrossAnySelfDrone)
+            {
+                return instruction.RequirePartnerWithin >= 0f
+                    && IsAnyFellowDroneWithin(runtimeWorker, instruction.RequirePartnerWithin);
+            }
             return instruction.RequirePartnerWithin >= 0f
                 && TryGetLivePartnerPosition(instruction.CrossPartnerTag, out var partnerPos)
                 && DistanceSquared(runtimeWorker.Position, partnerPos) <= instruction.RequirePartnerWithin * instruction.RequirePartnerWithin;
+        }
+
+        // The crowd variant of the contact-then-separation state machine
+        // (owner spec 2026-12-10 03:05 "Mineral Walk around all its fellow
+        // workers so they can pass thru"): the per-partner flags live in the
+        // existing _partnerContactFlags dict (already keyed (worker,
+        // partner)), updated here for EVERY live self drone each evaluation.
+        // Release needs BOTH at least one fellow worker to have fully passed
+        // (contact <=1.0u, then separation >1.5u) AND nobody still within
+        // contact range — the walk stays live until the through-traffic has
+        // cleared, so a whole crowd of passers phases thru one after another.
+        // Contact can only latch while the book sits at the walk/release
+        // rows (these helpers are the only evaluators), so the SB flip stack
+        // itself can never count as a pass that happened before the drone
+        // reached the E-side wait point.
+        private bool IsAnyFellowDroneCrossed(RuntimeWorkerState runtimeWorker)
+        {
+            var selfUnits = Globals.CurrentObservation?.SelfUnits;
+            if (selfUnits == null || selfUnits.Count == 0)
+            {
+                return false;
+            }
+            var anyCrossed = false;
+            var anyInContact = false;
+            foreach (var kvp in selfUnits)
+            {
+                var partner = kvp.Value;
+                if (partner == null
+                    || partner.UnitTag == 0
+                    || partner.UnitTag == runtimeWorker.UnitTag
+                    || partner.UnitType != (uint)UnitTypes.ZERG_DRONE
+                    || !HasNonZeroPoint(partner.Position))
+                {
+                    continue;
+                }
+                var key = (runtimeWorker.UnitTag, partner.UnitTag);
+                var sepSq = DistanceSquared(runtimeWorker.Position, partner.Position);
+                if (sepSq <= PartnerContactRangeSq)
+                {
+                    _partnerContactFlags[key] = true;
+                }
+                else if (sepSq >= PartnerContactRearmSq)
+                {
+                    _partnerContactFlags[key] = false;
+                }
+                if (_partnerContactFlags.TryGetValue(key, out var contacted) && contacted && sepSq > PartnerCrossedSeparationSq)
+                {
+                    anyCrossed = true;
+                }
+                if (sepSq <= PartnerCrossedSeparationSq)
+                {
+                    anyInContact = true;
+                }
+            }
+            return anyCrossed && !anyInContact;
+        }
+
+        private bool IsAnyFellowDroneWithin(RuntimeWorkerState runtimeWorker, float range)
+        {
+            var selfUnits = Globals.CurrentObservation?.SelfUnits;
+            if (selfUnits == null || range < 0f)
+            {
+                return false;
+            }
+            var rangeSq = range * range;
+            foreach (var kvp in selfUnits)
+            {
+                var partner = kvp.Value;
+                if (partner == null
+                    || partner.UnitTag == 0
+                    || partner.UnitTag == runtimeWorker.UnitTag
+                    || partner.UnitType != (uint)UnitTypes.ZERG_DRONE
+                    || !HasNonZeroPoint(partner.Position))
+                {
+                    continue;
+                }
+                if (DistanceSquared(runtimeWorker.Position, partner.Position) <= rangeSq)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // East-of-returners release (owner spec 2026-12-10 06:25 "Mineral
+        // walk until the worker is east of the workers returning from TA"):
+        // the returners are this game's workers ASSIGNED to the named
+        // mineral (TA in their MiningTargets) that are currently carrying —
+        // the assignment match is required: the corridor-distance variant
+        // measured t4gas9 released the walk at walker x=16.57 off a single
+        // SA-side drifter inside 2.5u of the TA line (the real TA stream
+        // lives at x 16.5-17.3, so the walker was still IN the traffic).
+        // The gate passes only when at least one TA-assigned carrier exists
+        // AND the walking worker's live X is strictly greater than ALL of
+        // their X — cleared the whole stream. No carrier -> hold: an empty
+        // return stream cannot confirm "east of the workers", and releasing
+        // on the gap would end the walk before the crossing (the walker
+        // starts ~6u west of the TA corridor). Positions/buffs read LIVE
+        // like the partner gates above (the stay phase does not refresh
+        // RuntimeWorkers state for non-book workers).
+        private readonly HashSet<ulong> _eastOfReturnersLogged = new();
+        private bool IsEastOfReturnersSatisfied(RuntimeWorkerState runtimeWorker, WorkerInstruction instruction)
+        {
+            if (runtimeWorker == null
+                || instruction == null
+                || instruction.EastOfReturnersMineralTag == 0
+                || !HasNonZeroPoint(runtimeWorker.Position))
+            {
+                return false;
+            }
+            var startIndex = Globals.CurrentStartIndex >= 0 ? Globals.CurrentStartIndex : Settings.CurrentSpawnIndex;
+            var assignedWorkers = _mapData?.AssignedWorkers?.ElementAtOrDefault(startIndex);
+            var selfUnits = Globals.CurrentObservation?.SelfUnits;
+            if (assignedWorkers == null || selfUnits == null)
+            {
+                return false;
+            }
+            var taTag = instruction.EastOfReturnersMineralTag;
+            var maxReturnerX = float.MinValue;
+            var returnerCount = 0;
+            foreach (var assigned in assignedWorkers)
+            {
+                if (assigned == null
+                    || assigned.UnitID == 0
+                    || assigned.UnitID == runtimeWorker.UnitTag
+                    || !assigned.MiningTargets.Any(t => t != null && t.ResourceUnitId == taTag))
+                {
+                    continue;
+                }
+                if (!selfUnits.TryGetValue(assigned.UnitID, out var live) || live == null || !live.IsCarrying)
+                {
+                    continue;
+                }
+                returnerCount++;
+                if (live.Position.X > maxReturnerX)
+                {
+                    maxReturnerX = live.Position.X;
+                }
+            }
+            var satisfied = returnerCount > 0 && runtimeWorker.Position.X > maxReturnerX;
+            if (satisfied && _eastOfReturnersLogged.Add(runtimeWorker.UnitTag))
+            {
+                Console.WriteLine($"[EAST-OF-RETURNERS] frame={_currentFrame} worker={runtimeWorker.UnitTag} released walker=({runtimeWorker.Position.X:F3},{runtimeWorker.Position.Y:F3}) taReturners={returnerCount} maxX={maxReturnerX:F3}");
+            }
+            return satisfied;
         }
 
         // ── Generalized SMH thru-point family (owner spec 2026-11-06 08:17) ──
@@ -9865,7 +10555,10 @@ namespace BabySharkBot.Managers
                 AbilityIdOverride = src.AbilityIdOverride,
                 CrossPartnerTag = src.CrossPartnerTag,
                 RequirePartnerWithin = src.RequirePartnerWithin,
-                PartnerCrossedRelease = src.PartnerCrossedRelease
+                PartnerCrossedRelease = src.PartnerCrossedRelease,
+                CrossAnySelfDrone = src.CrossAnySelfDrone,
+                EastOfReturnersGate = src.EastOfReturnersGate,
+                EastOfReturnersMineralTag = src.EastOfReturnersMineralTag
             };
         }
         // Experiment-1 bump stop: cancels the mineral-walk harvest the frame the
@@ -10231,7 +10924,25 @@ namespace BabySharkBot.Managers
                     continue;
                 }
 
-                // Done waiting once the harvest is ours or the cargo is on.
+                // CARRYING SUSPENDS, NEVER DISARMS (run 20261214094500 diagnosis,
+                // owner law 2026-12-14 10:42 "Workers do not Stop without a
+                // reason"): at the MH-morph rebook ~10 of 12 workers are
+                // mid-return (carrying) the very frame the seed SMART arms this
+                // net — the old carrying-disarm deleted their entries on the
+                // spot, and when the deposit landed nobody ever re-commanded
+                // them: T1 stood with an EMPTY order head for 71 frames
+                // (f1102-1172, the zeros in worker_commands) and then the
+                // engine's own harvest loop took over (the owner's
+                // "1184,1183" auto-mining signature). The entry must live
+                // through the return leg — nothing is SENT while carrying, so
+                // the return walk is never touched — and the 14-frame re-Smart
+                // resumes the frame the cargo comes off.
+                if (runtimeWorker.IsCarrying)
+                {
+                    continue;
+                }
+
+                // Done waiting once the harvest is genuinely ours.
                 // 2026-11-29 (run-50/51 diagnosis): the active-harvester check must
                 // be PER MINERAL. The TA/TB footprints overlap at the stand (a
                 // parked waiter sits within 1.5u of BOTH centers), so when the
@@ -10242,9 +10953,31 @@ namespace BabySharkBot.Managers
                 // re-Smarts; engine walked S2 to SB for a bogus 4th SB set).
                 // "The harvest is ours" = we are the active harvester of the
                 // mineral THIS entry waits on.
-                if (runtimeWorker.IsCarrying || _harvestFrameTracker.GetActiveHarvesterTag(mineralTag) == workerTag)
+                // 2026-12-14 (run 094500): "active harvester" alone is NOT
+                // engagement. A phantom 1184 head still occupying the slot
+                // reads as the active harvester with 0 accumulated frames
+                // (B1 and B3 frozen at BA, head 1184, no cargo, f1150) —
+                // disarming there strands the worker under the engine loop
+                // with no re-command. Disarm only while harvest frames are
+                // actually accumulating (the owner's "re-issue until the
+                // harvest genuinely engages" standard).
+                // 2026-12-15 (run 20261215061405, owner law "never engine
+                // control"): the >0 bar still disarms INSIDE the busy-mineral
+                // bounce jam. T2 froze at TA f1740-2834 — engine head
+                // alternating 1184/1183 with no cargo, no movement, no
+                // pickup — and the phantom 1184 detach PROMOTED T2 to the
+                // mineral's active harvester every other ~24-frame episode,
+                // so its count climbed to 24 (>0) and this disarm fired,
+                // killing the 14-frame re-Smart for the entire 1100-frame
+                // jam. The owner's own "genuinely accumulating" bar is the
+                // staging law's 32 harvest frames (2026-10-20 20:09): a real
+                // ~46-frame harvest sails past it; the ~24-frame phantom
+                // bounce episode never reaches it — the nudge now lives
+                // through the jam and the pickup edge passes the book's wait.
+                if (_harvestFrameTracker.GetActiveHarvesterTag(mineralTag) == workerTag
+                    && _harvestFrameTracker.GetActiveHarvestFrames(mineralTag) >= HarvestFrameTracker.StagedReleaseHarvestFrames)
                 {
-                    Console.WriteLine($"[WAIT NUDGE] frame={Settings.GetRelativeFrame(_currentFrame)} worker={workerTag} disarm: carrying={runtimeWorker.IsCarrying} activeOnWaitedMineral={_harvestFrameTracker.GetActiveHarvesterTag(mineralTag) == workerTag} mineral={mineralTag}");
+                    Console.WriteLine($"[WAIT NUDGE] frame={Settings.GetRelativeFrame(_currentFrame)} worker={workerTag} disarm: harvest genuinely ours activeHF={_harvestFrameTracker.GetActiveHarvestFrames(mineralTag)} mineral={mineralTag}");
                     _waitNudges.Remove(workerTag);
                     continue;
                 }
@@ -10646,6 +11379,182 @@ namespace BabySharkBot.Managers
             {
                 ActionRaw = new ActionRaw { UnitCommand = command }
             };
+        }
+
+        // --brsmhprobe (owner spec 2026-12-10 09:33 "The Map Editor has the
+        // location of 53.5 X and 49.5 Y ... Put the hatchery there"): the
+        // owner-table point (editor 53.5,49.5 minus the ~14 editor offset =
+        // (39.5,35.5)) sits on the natural's vespene geyser and the GAME
+        // rejects every nearby cell the static grid passes (measured
+        // t4gas9/11/12/13). The probe lets the game arbitrate: build orders
+        // at .5-grid cells nearest-first around the RAW owner point until
+        // one engages (the drone's live order becomes 1152). A game-rejected
+        // cell never engages (t4gas11/12/13: order stayed 16/none for 45f);
+        // an accepted cell engages within 1f (t4gas8/14/15). Driven from the
+        // OnFrame pass (like UpdateB3ExtractorTrick) because the book's
+        // terminal build row consumes itself on first issue (t4gas18).
+        private ulong _mhProbeWorkerTag;
+
+        private List<SC2Action> UpdateMacroHatcherySiteProbe()
+        {
+            var result = new List<SC2Action>();
+            if (!Settings.MacroHatcherySiteProbe || _mhProbeResolved || _mhProbeWorkerTag == 0)
+            {
+                return result;
+            }
+            if (_mhProbeCandidates == null)
+            {
+                _mhProbeCandidates = BuildMacroHatcheryProbeCandidates();
+                if (_mhProbeCandidates == null || _mhProbeCandidates.Count == 0)
+                {
+                    _mhProbeResolved = true;
+                    Console.WriteLine($"[SITE PROBE] no candidates generated — probe disabled frame={_currentFrame}");
+                    return result;
+                }
+            }
+            if (_currentMinerals < 275)
+            {
+                return result; // the book only reaches the terminal row at 275 anyway
+            }
+            if (_mhProbeIndex >= _mhProbeCandidates.Count)
+            {
+                _mhProbeResolved = true;
+                Console.WriteLine($"[SITE PROBE] EXHAUSTED all {_mhProbeCandidates.Count} candidates, none accepted frame={_currentFrame}");
+                return result;
+            }
+            if (_mhProbeActiveFrame >= 0)
+            {
+                if (ProbeOrderEngaged(_mhProbeWorkerTag))
+                {
+                    var accepted = _mhProbeCandidates[_mhProbeIndex];
+                    _mhProbeResolved = true;
+                    _mhProbeActiveFrame = -1;
+                    _b3MhBuildIssuedFrame = _currentFrame;
+                    var odx = accepted.X - (_mhProbeOwnerPoint?.X ?? accepted.X);
+                    var ody = accepted.Y - (_mhProbeOwnerPoint?.Y ?? accepted.Y);
+                    Console.WriteLine($"[SITE PROBE] ACCEPTED ({accepted.X:F1},{accepted.Y:F1}) dist-from-owner={MathF.Sqrt(odx * odx + ody * ody):F2} after {_mhProbeIndex} rejection(s) frame={_currentFrame}");
+                    return result; // morph engaged — never re-issue
+                }
+                if (_currentFrame - _mhProbeActiveFrame < MhProbeVerdictFrames)
+                {
+                    return result; // verdict window still open
+                }
+                Console.WriteLine($"[SITE PROBE] rejected ({_mhProbeCandidates[_mhProbeIndex].X:F1},{_mhProbeCandidates[_mhProbeIndex].Y:F1}) frame={_currentFrame}");
+                _mhProbeIndex++;
+                _mhProbeActiveFrame = -1;
+                return result; // next candidate issues on a later frame
+            }
+            var candidate = _mhProbeCandidates[_mhProbeIndex];
+            var action = CreateInstructionBuildHatcheryAction(_mhProbeWorkerTag, candidate, false);
+            if (action != null)
+            {
+                _mhProbeActiveFrame = _currentFrame;
+                Console.WriteLine($"[SITE PROBE] try #{_mhProbeIndex} ({candidate.X:F1},{candidate.Y:F1}) frame={_currentFrame}");
+                result.Add(action);
+            }
+            return result;
+        }
+
+        private Vector2Dto? _mhProbeOwnerPoint;
+        // Raw units latched once per OnFrame — the probe's order verdict
+        // (1152 engaged or not) reads the live drone order from here; the
+        // ObservationSnapshotDto SelfUnits (WorkerEntryDto) carries no
+        // orders.
+        private Google.Protobuf.Collections.RepeatedField<SC2APIProtocol.Unit>? _lastRawUnits;
+
+        private List<Vector2Dto>? BuildMacroHatcheryProbeCandidates()
+        {
+            var startIndex = Globals.CurrentStartIndex >= 0 ? Globals.CurrentStartIndex : Settings.CurrentSpawnIndex;
+            var townhall = Globals.CurrentMapData?.StartingTownHall?.ElementAtOrDefault(startIndex);
+            if (townhall == null)
+            {
+                Console.WriteLine("[SITE PROBE] no townhall for this start — probe disabled");
+                return null;
+            }
+            var ownerPoint = MacroHatcheryPlacementService.MacroHatcheryOwnerPlacements.Get(
+                new Point2D { X = townhall.X, Y = townhall.Y });
+            if (ownerPoint == null)
+            {
+                Console.WriteLine("[SITE PROBE] no owner-table entry for this start — probe disabled");
+                return null;
+            }
+            _mhProbeOwnerPoint = new Vector2Dto(ownerPoint.X, ownerPoint.Y, townhall.Z);
+
+            var obstacles = new List<Vector2Dto>();
+            var minerals = Globals.CurrentObservation?.Minerals;
+            if (minerals != null)
+            {
+                foreach (var mineral in minerals.Values)
+                {
+                    if (mineral?.Position != null && HasNonZeroPoint(mineral.Position))
+                    {
+                        obstacles.Add(new Vector2Dto(mineral.Position.X, mineral.Position.Y, mineral.Position.Z));
+                    }
+                }
+            }
+            var patches = Globals.CurrentMapData?.MapLocationData?.VespenePatches;
+            if (patches != null)
+            {
+                obstacles.AddRange(patches.Where(v => v != null && (v.X != 0f || v.Y != 0f)));
+            }
+
+            var cells = new List<(Vector2Dto p, float d)>();
+            var steps = (int)(MhProbeRadius * 2f);
+            var excluded = 0;
+            for (var ix = -steps; ix <= steps; ix++)
+            {
+                for (var iy = -steps; iy <= steps; iy++)
+                {
+                    var x = (float)Math.Round(ownerPoint.X + ix * 0.5, 1);
+                    var y = (float)Math.Round(ownerPoint.Y + iy * 0.5, 1);
+                    var dx = x - ownerPoint.X;
+                    var dy = y - ownerPoint.Y;
+                    var d = dx * dx + dy * dy;
+                    if (d > MhProbeRadius * MhProbeRadius || d < MhProbeMinRadius * MhProbeMinRadius)
+                    {
+                        continue;
+                    }
+                    if (obstacles.Any(o =>
+                    {
+                        var ox = x - o.X;
+                        var oy = y - o.Y;
+                        return ox * ox + oy * oy < MhProbeClearance * MhProbeClearance;
+                    }))
+                    {
+                        excluded++;
+                        continue;
+                    }
+                    cells.Add((new Vector2Dto(x, y, townhall.Z), d));
+                }
+            }
+            var candidates = cells
+                .OrderBy(c => c.d)
+                .Take(80)
+                .Select(c => c.p)
+                .ToList();
+            Console.WriteLine($"[SITE PROBE] owner=({ownerPoint.X:F1},{ownerPoint.Y:F1}) candidates={candidates.Count} clearance-excluded={excluded} annulus={MhProbeMinRadius:F1}-{MhProbeRadius:F1} first8={string.Join(" ", candidates.Take(8).Select(c => $"({c.X:F1},{c.Y:F1})"))}");
+            return candidates;
+        }
+
+        private bool ProbeOrderEngaged(ulong workerTag)
+        {
+            if (workerTag == 0)
+            {
+                return false;
+            }
+            var units = _lastRawUnits;
+            if (units == null)
+            {
+                return false;
+            }
+            foreach (var unit in units)
+            {
+                if (unit != null && unit.Tag == workerTag)
+                {
+                    return (unit.Orders?.FirstOrDefault()?.AbilityId ?? 0) == (int)Abilities.BUILD_HATCHERY;
+                }
+            }
+            return false;
         }
 
         // --- 13-B3 extractor trick (owner spec 2026-10-15 22:20) -------------------

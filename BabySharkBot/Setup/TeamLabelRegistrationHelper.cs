@@ -517,16 +517,27 @@ namespace BabySharkBot.Setup
                 // seats held by other teams).
                 if (Settings.BlackrockSwTealBuildMode)
                 {
+                    // --brslabeltest (owner spec 2026-12-06 08:12 "Rename W4
+                    // 4-B2, W5 = 5-S1, W7=7-B1, W8=8-S3"; enforced
+                    // 2026-12-11 09:05 "The label service better say the
+                    // same thing as what my screen says"): the display map
+                    // (BabySharkMiningManager flip68 override) already shows
+                    // the swapped labels — the FINAL labels registered here
+                    // must be the SAME labels, not the old canon. Measured
+                    // brs_mh12_b1_run4: the old canon left W8="B1", so
+                    // GetTag("B1") returned W8's tag and the MH12-B1 book
+                    // drove the worker the screen calls 8-S3 while the real
+                    // 7-B1 kept mining BA (owner: "NO!").
                     var blackrockRoleByStartLabel = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                     {
                         ["W1"] = "T3",
                         ["W2"] = "T2",
                         ["W3"] = "T1",
-                        ["W4"] = "S1",
-                        ["W5"] = "S3",
+                        ["W4"] = Settings.BlackrockSwTealLabelTest ? "B2" : "S1",
+                        ["W5"] = Settings.BlackrockSwTealLabelTest ? "S1" : "S3",
                         ["W6"] = "S2",
-                        ["W7"] = "B2",
-                        ["W8"] = "B1",
+                        ["W7"] = Settings.BlackrockSwTealLabelTest ? "B1" : "B2",
+                        ["W8"] = Settings.BlackrockSwTealLabelTest ? "S3" : "B1",
                         ["W9"] = "Y3",
                         ["W10"] = "Y1",
                         ["W11"] = "Y2",
